@@ -3,7 +3,7 @@ name: Validate
 on:
   workflow_dispatch:
   schedule:
-    - cron:  "0 0 * * *"
+    - cron: "23 2 * * 1" # Mondays 02:23 UTC
   push:
     branches:
       - main
