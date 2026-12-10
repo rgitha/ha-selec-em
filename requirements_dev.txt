@@ -1,0 +1,7 @@
+-r requirements_lint.txt
+colorlog==6.10.1
+homeassistant==2026.12.1
+pytest-homeassistant==2026.12.1
+# What Home Assistant installs for its modbus integration at runtime.
+modbus-connection[tmodbus]==4.12.8
+pymodbus==3.13.1

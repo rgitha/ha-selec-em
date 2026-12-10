@@ -1,0 +1,24 @@
+{
+  "domain": "selec_em",
+  "name": "Selec energy meters",
+  "after_dependencies": [
+    "recorder"
+  ],
+  "codeowners": [
+    "@rgitha"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "modbus"
+  ],
+  "documentation": "https://github.com/rgitha/ha-selec-em",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/rgitha/ha-selec-em/issues",
+  "loggers": [
+    "modbus_connection",
+    "tmodbus"
+  ],
+  "requirements": [],
+  "version": "0.1.0"
+}

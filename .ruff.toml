@@ -1,0 +1,46 @@
+# The contents of this file is based on https://github.com/home-assistant/core/blob/dev/pyproject.toml
+
+target-version = "py314"
+
+# The vendored device library is linted in its own repository, under its own rules.
+extend-exclude = ["custom_components/selec_em/selec_em_modbus"]
+
+[lint]
+select = [
+    "ALL",
+]
+
+ignore = [
+    "ANN401", # Dynamically typed expressions (typing.Any) are disallowed
+    "D203", # no-blank-line-before-class (incompatible with formatter)
+    "D212", # multi-line-summary-first-line (incompatible with formatter)
+    "COM812", # incompatible with formatter
+    "ISC001", # incompatible with formatter
+    "ARG001", # Home Assistant fixes the signatures of platform and listener hooks
+    "ARG002", # Home Assistant fixes the signatures of flow steps
+    "ARG004", # Home Assistant fixes the signature of async_get_options_flow
+]
+
+[lint.flake8-pytest-style]
+fixture-parentheses = false
+
+[lint.pyupgrade]
+keep-runtime-typing = true
+
+[lint.mccabe]
+max-complexity = 25
+
+
+[lint.per-file-ignores]
+"tests/*" = [
+    "S101",    # pytest asserts
+    "D103",    # a test's name documents it
+    "PLR2004", # expected values are the point of a test
+    "ARG005",  # mock signatures
+    "PLR0913", # fixtures arrive as arguments
+]
+"scripts/*" = [
+    "INP001",  # standalone scripts, not a package
+    "T201",    # they report to the terminal
+    "D103",    # small helpers named for what they do
+]

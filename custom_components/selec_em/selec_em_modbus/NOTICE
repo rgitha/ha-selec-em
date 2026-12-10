@@ -1,0 +1,14 @@
+selec-em-modbus
+Copyright 2026 rgitha
+
+selec-em-modbus is free software: you can redistribute it and/or modify it under
+the terms of the GNU Lesser General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. See COPYING.LESSER, which supplements the GNU General Public
+License in COPYING.
+
+The project layout, release workflow (.github/workflows/publish.yml) and
+RELEASING.md are adapted from sofar-modbus
+(https://github.com/darkrain-nl/sofar-modbus), Copyright 2025 William Swann
+and 2026 darkrain-nl, used under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0).

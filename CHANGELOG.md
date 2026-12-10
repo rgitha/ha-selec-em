@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to this integration. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html); see
+[RELEASING.md](RELEASING.md) for what counts as a major, minor or patch change.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-09
+
+### Added
+
+- Selec EM4M-3P-C-100A (three-phase, grid and DG) and EM2M-1P-C-100A
+  (single-phase) meters over a serial adapter, an RTU-over-TCP gateway or a
+  Modbus TCP converter, on Home Assistant's shared Modbus connections.
+- Many meters on many buses; a new meter can join a bus already in use.
+- Live and energy readings polled on their own intervals, set at setup and
+  under Configure.
+- Net energy counters with state class `total`; a meter reset or a wrap past
+  99999.99 is told from export by its size and sets `last_reset`.
+- DG running binary sensor and Grid power and DG power sensors, created on
+  every EM4M whatever its dual source setting.
+- Configuration entities, read with each energy poll and read back after a
+  write: Wiring, Input terminals and Dual source on the EM4M, Backlight off on
+  both models.
+- New line settings for a port apply to every Selec meter on it, after a
+  confirmation step, so a baud rate change is one Reconfigure. A baud rate an
+  EM2M does not take (it takes 9600 or 19200) is refused.
+- Reactive, apparent and average readings hidden by default.
+- Optional meter reading day with this-cycle and last-cycle sensors for grid
+  energy, taken from recorder statistics and kept right across meter resets.
+- Reconfigure flow for the connection and unit ID.
+- A port a YAML modbus hub uses is refused when adding or reconfiguring a
+  meter, and a repair issue flags a hub that takes a meter's port later.
+- A 100 ms quiet gap on the line around each meter's requests, like a YAML
+  hub's `message_wait_milliseconds`, so a meter does not miss a request that
+  follows another meter's reply too closely.
+- Diagnostics.

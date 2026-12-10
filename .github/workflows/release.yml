@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  zip:
+    name: Attach the integration zip
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      PRERELEASE: ${{ github.event.release.prerelease }}
+    steps:
+      - name: Checkout the release tag
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+
+      - name: Check the tag matches the manifest
+        run: python3 scripts/version.py check "${TAG}"
+
+      - name: Check a beta is marked as a pre-release
+        run: |
+          if [[ "${TAG}" == *b* ]] && [[ "${PRERELEASE}" != "true" ]]; then
+            echo "error: ${TAG} is a beta; mark the release as a pre-release" >&2
+            exit 1
+          fi
+          if [[ "${TAG}" != *b* ]] && [[ "${PRERELEASE}" == "true" ]]; then
+            echo "error: ${TAG} is not a beta; do not mark it as a pre-release" >&2
+            exit 1
+          fi
+
+      - name: Build the zip
+        run: |
+          cd custom_components/selec_em
+          zip -r "${GITHUB_WORKSPACE}/selec_em.zip" . -x '*__pycache__*'
+
+      - name: Attach the zip to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${TAG}" selec_em.zip --repo "${GITHUB_REPOSITORY}"

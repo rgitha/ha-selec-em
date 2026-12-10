@@ -1,0 +1,62 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "dg_running": {
+        "default": "mdi:engine-off",
+        "state": {
+          "on": "mdi:engine"
+        }
+      }
+    },
+    "sensor": {
+      "grid_power": {
+        "default": "mdi:transmission-tower"
+      },
+      "dg_power": {
+        "default": "mdi:engine"
+      },
+      "dg_active_energy": {
+        "default": "mdi:engine"
+      },
+      "mains_apparent_energy": {
+        "default": "mdi:lightning-bolt-outline"
+      },
+      "dg_apparent_energy": {
+        "default": "mdi:lightning-bolt-outline"
+      },
+      "apparent_energy": {
+        "default": "mdi:lightning-bolt-outline"
+      },
+      "apparent_energy_l1": {
+        "default": "mdi:lightning-bolt-outline"
+      },
+      "apparent_energy_l2": {
+        "default": "mdi:lightning-bolt-outline"
+      },
+      "apparent_energy_l3": {
+        "default": "mdi:lightning-bolt-outline"
+      }
+    },
+    "number": {
+      "backlight_off": {
+        "default": "mdi:brightness-6"
+      }
+    },
+    "select": {
+      "wiring": {
+        "default": "mdi:transit-connection-variant"
+      },
+      "input_terminals": {
+        "default": "mdi:swap-vertical"
+      }
+    },
+    "switch": {
+      "dual_source": {
+        "default": "mdi:engine-off",
+        "state": {
+          "on": "mdi:engine"
+        }
+      }
+    }
+  }
+}

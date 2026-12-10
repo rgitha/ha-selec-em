@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Copy the selec-em-modbus device library into the integration.
+#
+# The custom integration ships the library inside it, so HACS users need no
+# extra package. Point SELEC_EM_MODBUS at a checkout of selec-em-modbus, or keep it
+# next to this repository.
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+SOURCE="${SELEC_EM_MODBUS:-../selec-em-modbus}/src/selec_em_modbus"
+TARGET="custom_components/selec_em/selec_em_modbus"
+
+if [[ ! -d "${SOURCE}" ]]; then
+    echo "selec-em-modbus not found at ${SOURCE}; set SELEC_EM_MODBUS" >&2
+    exit 1
+fi
+
+# The library release this copy came from: its tag, or the commit if untagged.
+VERSION="$(git -C "${SOURCE}" describe --tags --exact-match 2>/dev/null \
+    || git -C "${SOURCE}" describe --tags --always --dirty 2>/dev/null \
+    || echo unreleased)"
+
+rm -rf "${TARGET}"
+mkdir -p "${TARGET}"
+cp "${SOURCE}"/*.py "${TARGET}/"
+# The library is LGPL: its licence travels with every copy.
+LIBRARY="$(dirname "$(dirname "${SOURCE}")")"
+cp "${LIBRARY}/COPYING" "${LIBRARY}/COPYING.LESSER" "${LIBRARY}/NOTICE" "${TARGET}/"
+cat > "${TARGET}/_vendored.py" <<PY
+"""The selec-em-modbus release this copy was taken from, written by scripts/vendor."""
+
+VERSION = "${VERSION}"
+PY
+echo "Vendored selec-em-modbus ${VERSION} from ${SOURCE}"

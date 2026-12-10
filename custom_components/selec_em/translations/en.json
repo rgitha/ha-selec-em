@@ -1,0 +1,550 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Choose the bus",
+        "description": "Add the meter to a bus another Selec meter is already on, or set up a new bus.",
+        "data": {
+          "bus": "Bus"
+        }
+      },
+      "connection": {
+        "title": "New bus",
+        "description": "How is the bus reached?",
+        "menu_options": {
+          "serial": "Serial adapter (RS485)",
+          "rtu_over_tcp": "Gateway forwarding RTU over TCP",
+          "tcp": "Modbus TCP converter"
+        }
+      },
+      "serial": {
+        "title": "Serial adapter",
+        "data": {
+          "device": "Serial port",
+          "baudrate": "Baud rate",
+          "parity": "Parity",
+          "stopbits": "Stop bits"
+        },
+        "data_description": {
+          "device": "The RS485 adapter, for example a /dev/serial/by-id path, which stays the same across reboots.",
+          "baudrate": "As set on the meters' front panels. Every device on the port must use the same; an EM2M takes only 9600 or 19200.",
+          "parity": "As set on the meters' front panels.",
+          "stopbits": "As set on the meters' front panels."
+        }
+      },
+      "rtu_over_tcp": {
+        "title": "RTU over TCP gateway",
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "The gateway's IP address or host name.",
+          "port": "The TCP port the gateway forwards RTU frames on."
+        }
+      },
+      "tcp": {
+        "title": "Modbus TCP converter",
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "The converter's IP address or host name.",
+          "port": "The Modbus TCP port, usually 502."
+        }
+      },
+      "line_settings": {
+        "title": "Change the line settings of the port",
+        "description": "{count} Selec meters already on this port use other line settings: {meters}. A port carries one set of line settings, so they change to {bus} as well.\n\nChange the meters' front panels to match first. A meter that still uses the old settings stops answering until it does."
+      },
+      "meter": {
+        "title": "Meter",
+        "description": "The meter on {bus}.",
+        "data": {
+          "model": "Model",
+          "unit_id": "Unit ID"
+        },
+        "data_description": {
+          "model": "As printed on the meter.",
+          "unit_id": "The meter's Modbus address (slave ID), 1-247."
+        },
+        "sections": {
+          "polling": {
+            "name": "Polling",
+            "description": "How often the meter is read. You can change this later under Configure.",
+            "data": {
+              "live_interval": "Live readings",
+              "energy_interval": "Energy readings"
+            },
+            "data_description": {
+              "live_interval": "How often voltage, current, power, power factor, frequency and DG state are read.",
+              "energy_interval": "How often energy counters and maximum demand are read. Each new value is a row in the recorder."
+            }
+          },
+          "billing": {
+            "name": "Billing cycle",
+            "description": "Optional. You can change this later under Configure.",
+            "data": {
+              "reading_day": "Meter reading day"
+            },
+            "data_description": {
+              "reading_day": "The day of the month the utility reads the meter. When set, sensors show the energy used in this cycle and the last (grid energy on an EM4M), taken from history. A day past the end of a short month falls on its last day."
+            }
+          }
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure the meter",
+        "description": "How is the meter reached from now on?",
+        "menu_options": {
+          "reconfigure_serial": "Serial adapter (RS485)",
+          "reconfigure_rtu_over_tcp": "Gateway forwarding RTU over TCP",
+          "reconfigure_tcp": "Modbus TCP converter"
+        }
+      },
+      "reconfigure_serial": {
+        "title": "Serial adapter",
+        "description": "Changing the baud rate, parity or stop bits changes them for every Selec meter on the port. Change the meters' front panels first.",
+        "data": {
+          "device": "Serial port",
+          "baudrate": "Baud rate",
+          "parity": "Parity",
+          "stopbits": "Stop bits",
+          "unit_id": "Unit ID"
+        },
+        "data_description": {
+          "device": "The RS485 adapter, for example a /dev/serial/by-id path, which stays the same across reboots.",
+          "baudrate": "As set on the meters' front panels. Every device on the port must use the same; an EM2M takes only 9600 or 19200.",
+          "parity": "As set on the meters' front panels.",
+          "stopbits": "As set on the meters' front panels.",
+          "unit_id": "The meter's Modbus address (slave ID), 1-247."
+        }
+      },
+      "reconfigure_rtu_over_tcp": {
+        "title": "RTU over TCP gateway",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "unit_id": "Unit ID"
+        },
+        "data_description": {
+          "host": "The gateway's IP address or host name.",
+          "port": "The TCP port the gateway forwards RTU frames on.",
+          "unit_id": "The meter's Modbus address (slave ID), 1-247."
+        }
+      },
+      "reconfigure_tcp": {
+        "title": "Modbus TCP converter",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "unit_id": "Unit ID"
+        },
+        "data_description": {
+          "host": "The converter's IP address or host name.",
+          "port": "The Modbus TCP port, usually 502.",
+          "unit_id": "The meter's Modbus address (slave ID), 1-247."
+        }
+      },
+      "reconfigure_line_settings": {
+        "title": "Change the line settings of the port",
+        "description": "{count} other Selec meters on this port use the old line settings: {meters}. A port carries one set of line settings, so they change to {bus} as well.\n\nChange the meters' front panels to match first. A meter that still uses the old settings stops answering until it does."
+      }
+    },
+    "error": {
+      "cannot_connect": "The meter did not answer: {error}",
+      "wrong_model": "The meter answered, but its readings do not fit this model. Check the model and the unit ID: {error}",
+      "port_in_use": "Another integration uses this port with other line settings, so it cannot be opened with these. Change that integration's settings to match first: {error}",
+      "em2m_baudrate": "The EM2M takes only 9600 or 19200 baud, which rules this baud rate out for {meters}.",
+      "already_configured": "Another meter is already set up at this unit ID on this bus.",
+      "yaml_hub_on_bus": "The modbus hub {hubs} in configuration.yaml uses this port with a link of its own, so its requests and this meter's would cross on the line. Remove the hub from YAML and restart Home Assistant, or put its devices on another port."
+    },
+    "abort": {
+      "already_configured": "This meter is already set up.",
+      "reconfigure_successful": "The meter was reconfigured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Meter options",
+        "description": "How often the meter is read, and when its billing cycle starts.",
+        "data": {
+          "live_interval": "Live readings",
+          "energy_interval": "Energy readings",
+          "reading_day": "Meter reading day"
+        },
+        "data_description": {
+          "live_interval": "How often voltage, current, power, power factor, frequency and DG state are read.",
+          "energy_interval": "How often energy counters and maximum demand are read. Each new value is a row in the recorder.",
+          "reading_day": "The day of the month the utility reads the meter. When set, sensors show the energy used in this cycle and the last (grid energy on an EM4M), taken from history. A day past the end of a short month falls on its last day."
+        }
+      }
+    }
+  },
+  "selector": {
+    "bus": {
+      "options": {
+        "new": "New bus"
+      }
+    },
+    "model": {
+      "options": {
+        "em4m": "EM4M-3P-C-100A (three-phase, grid and diesel generator (DG))",
+        "em2m": "EM2M-1P-C-100A (single-phase)"
+      }
+    },
+    "parity": {
+      "options": {
+        "n": "None",
+        "e": "Even",
+        "o": "Odd"
+      }
+    },
+    "live_interval": {
+      "options": {
+        "2": "2 seconds",
+        "5": "5 seconds",
+        "10": "10 seconds",
+        "15": "15 seconds",
+        "30": "30 seconds",
+        "60": "60 seconds"
+      }
+    },
+    "reading_day": {
+      "options": {
+        "0": "Off",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8",
+        "9": "9",
+        "10": "10",
+        "11": "11",
+        "12": "12",
+        "13": "13",
+        "14": "14",
+        "15": "15",
+        "16": "16",
+        "17": "17",
+        "18": "18",
+        "19": "19",
+        "20": "20",
+        "21": "21",
+        "22": "22",
+        "23": "23",
+        "24": "24",
+        "25": "25",
+        "26": "26",
+        "27": "27",
+        "28": "28",
+        "29": "29",
+        "30": "30",
+        "31": "31"
+      }
+    },
+    "energy_interval": {
+      "options": {
+        "60": "1 minute",
+        "120": "2 minutes",
+        "300": "5 minutes",
+        "900": "15 minutes",
+        "3600": "60 minutes"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "dg_running": {
+        "name": "DG running"
+      }
+    },
+    "number": {
+      "backlight_off": {
+        "name": "Backlight off"
+      }
+    },
+    "select": {
+      "wiring": {
+        "name": "Wiring",
+        "state": {
+          "3p4w": "3P4W",
+          "3p3w": "3P3W",
+          "1p2w_p1": "1P2W-P1",
+          "1p2w_p2": "1P2W-P2",
+          "1p2w_p3": "1P2W-P3"
+        }
+      },
+      "input_terminals": {
+        "name": "Input terminals",
+        "state": {
+          "bottom": "Bottom",
+          "top": "Top"
+        }
+      }
+    },
+    "switch": {
+      "dual_source": {
+        "name": "Dual source"
+      }
+    },
+    "sensor": {
+      "voltage_l1_n": {
+        "name": "Voltage L1-N"
+      },
+      "voltage_l2_n": {
+        "name": "Voltage L2-N"
+      },
+      "voltage_l3_n": {
+        "name": "Voltage L3-N"
+      },
+      "voltage_ln_average": {
+        "name": "Voltage L-N average"
+      },
+      "voltage_l1_l2": {
+        "name": "Voltage L1-L2"
+      },
+      "voltage_l2_l3": {
+        "name": "Voltage L2-L3"
+      },
+      "voltage_l3_l1": {
+        "name": "Voltage L3-L1"
+      },
+      "voltage_ll_average": {
+        "name": "Voltage L-L average"
+      },
+      "current_l1": {
+        "name": "Current L1"
+      },
+      "current_l2": {
+        "name": "Current L2"
+      },
+      "current_l3": {
+        "name": "Current L3"
+      },
+      "current_average": {
+        "name": "Current average"
+      },
+      "active_power_l1": {
+        "name": "Power L1"
+      },
+      "active_power_l2": {
+        "name": "Power L2"
+      },
+      "active_power_l3": {
+        "name": "Power L3"
+      },
+      "reactive_power_l1": {
+        "name": "Reactive power L1"
+      },
+      "reactive_power_l2": {
+        "name": "Reactive power L2"
+      },
+      "reactive_power_l3": {
+        "name": "Reactive power L3"
+      },
+      "apparent_power_l1": {
+        "name": "Apparent power L1"
+      },
+      "apparent_power_l2": {
+        "name": "Apparent power L2"
+      },
+      "apparent_power_l3": {
+        "name": "Apparent power L3"
+      },
+      "active_power_total": {
+        "name": "Power"
+      },
+      "reactive_power_total": {
+        "name": "Reactive power"
+      },
+      "apparent_power_total": {
+        "name": "Apparent power"
+      },
+      "power_factor_l1": {
+        "name": "Power factor L1"
+      },
+      "power_factor_l2": {
+        "name": "Power factor L2"
+      },
+      "power_factor_l3": {
+        "name": "Power factor L3"
+      },
+      "power_factor_average": {
+        "name": "Power factor average"
+      },
+      "frequency": {
+        "name": "Frequency"
+      },
+      "grid_power": {
+        "name": "Grid power"
+      },
+      "dg_power": {
+        "name": "DG power"
+      },
+      "mains_active_energy": {
+        "name": "Grid energy"
+      },
+      "mains_reactive_energy": {
+        "name": "Grid reactive energy"
+      },
+      "mains_apparent_energy": {
+        "name": "Grid apparent energy"
+      },
+      "dg_active_energy": {
+        "name": "DG energy"
+      },
+      "dg_reactive_energy": {
+        "name": "DG reactive energy"
+      },
+      "dg_apparent_energy": {
+        "name": "DG apparent energy"
+      },
+      "max_demand_active_power": {
+        "name": "Maximum demand"
+      },
+      "max_demand_reactive_power": {
+        "name": "Maximum demand reactive"
+      },
+      "max_demand_apparent_power": {
+        "name": "Maximum demand apparent"
+      },
+      "import_active_energy_l1": {
+        "name": "Import energy L1"
+      },
+      "import_active_energy_l2": {
+        "name": "Import energy L2"
+      },
+      "import_active_energy_l3": {
+        "name": "Import energy L3"
+      },
+      "export_active_energy_l1": {
+        "name": "Export energy L1"
+      },
+      "export_active_energy_l2": {
+        "name": "Export energy L2"
+      },
+      "export_active_energy_l3": {
+        "name": "Export energy L3"
+      },
+      "import_active_energy_total": {
+        "name": "Import energy"
+      },
+      "export_active_energy_total": {
+        "name": "Export energy"
+      },
+      "import_reactive_energy_l1": {
+        "name": "Import reactive energy L1"
+      },
+      "import_reactive_energy_l2": {
+        "name": "Import reactive energy L2"
+      },
+      "import_reactive_energy_l3": {
+        "name": "Import reactive energy L3"
+      },
+      "export_reactive_energy_l1": {
+        "name": "Export reactive energy L1"
+      },
+      "export_reactive_energy_l2": {
+        "name": "Export reactive energy L2"
+      },
+      "export_reactive_energy_l3": {
+        "name": "Export reactive energy L3"
+      },
+      "import_reactive_energy_total": {
+        "name": "Import reactive energy"
+      },
+      "export_reactive_energy_total": {
+        "name": "Export reactive energy"
+      },
+      "apparent_energy_l1": {
+        "name": "Apparent energy L1"
+      },
+      "apparent_energy_l2": {
+        "name": "Apparent energy L2"
+      },
+      "apparent_energy_l3": {
+        "name": "Apparent energy L3"
+      },
+      "active_power": {
+        "name": "Power"
+      },
+      "reactive_power": {
+        "name": "Reactive power"
+      },
+      "apparent_power": {
+        "name": "Apparent power"
+      },
+      "voltage": {
+        "name": "Voltage"
+      },
+      "current": {
+        "name": "Current"
+      },
+      "power_factor": {
+        "name": "Power factor"
+      },
+      "active_energy_total": {
+        "name": "Energy"
+      },
+      "reactive_energy_total": {
+        "name": "Reactive energy"
+      },
+      "apparent_energy": {
+        "name": "Apparent energy"
+      },
+      "import_active_energy": {
+        "name": "Import energy"
+      },
+      "export_active_energy": {
+        "name": "Export energy"
+      },
+      "import_reactive_energy": {
+        "name": "Import reactive energy"
+      },
+      "export_reactive_energy": {
+        "name": "Export reactive energy"
+      },
+      "mains_active_energy_current_cycle": {
+        "name": "Grid energy this cycle"
+      },
+      "mains_active_energy_last_cycle": {
+        "name": "Grid energy last cycle"
+      },
+      "active_energy_total_current_cycle": {
+        "name": "Energy this cycle"
+      },
+      "active_energy_total_last_cycle": {
+        "name": "Energy last cycle"
+      }
+    }
+  },
+  "issues": {
+    "yaml_hub_on_bus": {
+      "title": "{meter} shares its port with a YAML modbus hub",
+      "description": "The modbus hub {hubs} in configuration.yaml uses {bus}, the port {meter} is on. A YAML hub opens a link of its own instead of sharing Home Assistant's, so its requests and the meter's cross on the line, which shows as timeouts and wrong readings on both.\n\nRemove the hub from configuration.yaml and restart Home Assistant, or move its devices to another port. A Modbus TCP gateway, which queues its clients, can serve both."
+    }
+  },
+  "exceptions": {
+    "meter_unreachable": {
+      "message": "The meter is not answering: {error}"
+    },
+    "modbus_error": {
+      "message": "The meter refused a request: {error}"
+    },
+    "nothing_answered": {
+      "message": "No part of the meter answered: {error}"
+    },
+    "setting_not_written": {
+      "message": "The meter did not take the setting: {error}"
+    },
+    "setting_not_kept": {
+      "message": "The meter took the setting but kept its old value: {error}"
+    }
+  }
+}

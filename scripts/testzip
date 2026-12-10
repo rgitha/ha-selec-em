@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Build a test zip showing version X.Y.Z.N in Home Assistant: scripts/testzip N
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+python3 scripts/version.py testzip "$@"

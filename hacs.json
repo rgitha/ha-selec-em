@@ -1,0 +1,7 @@
+{
+  "name": "Selec energy meters",
+  "homeassistant": "2026.12.0",
+  "hacs": "2.0.5",
+  "zip_release": true,
+  "filename": "selec_em.zip"
+}

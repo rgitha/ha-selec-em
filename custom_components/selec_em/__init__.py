@@ -1,0 +1,162 @@
+"""The Selec energy meter integration."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import TYPE_CHECKING
+
+from homeassistant.components.modbus import async_get_unit
+from homeassistant.const import Platform
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
+
+from .billing import BillingCycle
+from .const import (
+    BILLING_KEYS,
+    CONF_ENERGY_INTERVAL,
+    CONF_LIVE_INTERVAL,
+    CONF_MODEL,
+    CONF_READING_DAY,
+    CONF_UNIT_ID,
+    DEFAULT_ENERGY_INTERVAL,
+    DEFAULT_LIVE_INTERVAL,
+    DOMAIN,
+    GROUP_ENERGY,
+    GROUP_LIVE,
+    READING_DAY_OFF,
+)
+from .coordinator import SelecConfigEntry, SelecCoordinator, SelecRuntimeData
+from .helpers import bus_label, create_modbus_params, yaml_hubs_on_bus
+from .selec_em_modbus import MODELS, SelecMeter
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.NUMBER,
+    Platform.SELECT,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
+
+
+def _intervals(entry: SelecConfigEntry) -> tuple[int, int]:
+    """Return the live and energy poll intervals in seconds."""
+    return (
+        int(entry.options.get(CONF_LIVE_INTERVAL, DEFAULT_LIVE_INTERVAL)),
+        int(entry.options.get(CONF_ENERGY_INTERVAL, DEFAULT_ENERGY_INTERVAL)),
+    )
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: SelecConfigEntry) -> bool:
+    """Set up a Selec meter from a config entry."""
+    _check_yaml_hubs(hass, entry)
+    unit = async_get_unit(
+        hass, entry, create_modbus_params(entry.data), entry.data[CONF_UNIT_ID]
+    )
+    meter = MODELS[entry.data[CONF_MODEL]](unit)
+    live_interval, energy_interval = _intervals(entry)
+
+    live = SelecCoordinator(
+        hass, entry, meter, GROUP_LIVE, meter.async_update_live, live_interval
+    )
+    energy = SelecCoordinator(
+        hass, entry, meter, GROUP_ENERGY, meter.async_update_energy, energy_interval
+    )
+    # One after the other: the first poll also reads the meter's settings.
+    await live.async_config_entry_first_refresh()
+    await energy.async_config_entry_first_refresh()
+
+    billing = _billing(hass, entry, meter)
+    entry.runtime_data = SelecRuntimeData(meter, live, energy, billing)
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if billing is not None:
+        # After the platforms: the lookup needs the energy sensor's entity id.
+        entry.async_on_unload(billing.async_stop)
+        entry.async_create_background_task(
+            hass, billing.async_start(energy), f"{DOMAIN} billing {entry.entry_id}"
+        )
+    return True
+
+
+def _yaml_issue_id(entry: SelecConfigEntry) -> str:
+    return f"yaml_hub_on_bus_{entry.entry_id}"
+
+
+def _check_yaml_hubs(hass: HomeAssistant, entry: SelecConfigEntry) -> None:
+    """Raise a repair issue while a YAML modbus hub drives the meter's line."""
+    if hubs := yaml_hubs_on_bus(hass, entry.data):
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            _yaml_issue_id(entry),
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="yaml_hub_on_bus",
+            translation_placeholders={
+                "meter": entry.title,
+                "bus": bus_label(entry.data),
+                "hubs": ", ".join(hubs),
+            },
+        )
+    else:
+        ir.async_delete_issue(hass, DOMAIN, _yaml_issue_id(entry))
+
+
+def _reading_day(entry: SelecConfigEntry) -> int:
+    """Return the meter reading day, or 0 when billing cycles are off."""
+    return int(entry.options.get(CONF_READING_DAY, READING_DAY_OFF))
+
+
+def _billing(
+    hass: HomeAssistant, entry: SelecConfigEntry, meter: SelecMeter
+) -> BillingCycle | None:
+    """Track billing cycles on the mains energy counter if a reading day is set."""
+    day = _reading_day(entry)
+    if day == READING_DAY_OFF:
+        return None
+    key = BILLING_KEYS[entry.data[CONF_MODEL]]
+
+    def statistic_id() -> str | None:
+        return er.async_get(hass).async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_{key}"
+        )
+
+    return BillingCycle(
+        hass,
+        day,
+        statistic_id,
+        lambda: getattr(meter.energy, key),
+        meter.max_power,
+    )
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: SelecConfigEntry) -> None:
+    """Apply new poll intervals; reload if the reading day changed."""
+    runtime = entry.runtime_data
+    current_day = runtime.billing.day if runtime.billing else READING_DAY_OFF
+    if _reading_day(entry) != current_day:
+        # Cycle sensors come or go, so the entities are set up again.
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+        return
+    live_interval, energy_interval = _intervals(entry)
+    for coordinator, seconds in (
+        (runtime.live, live_interval),
+        (runtime.energy, energy_interval),
+    ):
+        interval = timedelta(seconds=seconds)
+        if coordinator.update_interval != interval:
+            coordinator.update_interval = interval
+            await coordinator.async_request_refresh()
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: SelecConfigEntry) -> bool:
+    """Unload a config entry."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: SelecConfigEntry) -> None:
+    """Drop the meter's repair issue along with it."""
+    ir.async_delete_issue(hass, DOMAIN, _yaml_issue_id(entry))
