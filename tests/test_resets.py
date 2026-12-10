@@ -70,6 +70,7 @@ async def test_export_is_not_a_reset(
     em4m_entry: MockConfigEntry,
     em4m_unit: MockModbusUnit,
     freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     await _setup(hass, em4m_entry)
 
@@ -79,13 +80,14 @@ async def test_export_is_not_a_reset(
     state = hass.states.get(GRID)
     assert state.state == "1232.92"
     assert state.attributes.get("last_reset") is None
+    assert "fell from" not in caplog.text
 
 
 @pytest.mark.parametrize(
-    ("before", "after"),
+    ("before", "after", "taken_as"),
     [
-        (1234.12, 0.5),  # reset from the menu or over Modbus
-        (99999.5, 0.3),  # wrap past 99999.99
+        (1234.12, 0.5, "a meter reset"),  # from the menu or over Modbus
+        (99999.5, 0.3, "a wrap past 99999.99"),
     ],
 )
 async def test_reset_or_wrap_sets_last_reset(
@@ -93,8 +95,10 @@ async def test_reset_or_wrap_sets_last_reset(
     em4m_entry: MockConfigEntry,
     em4m_unit: MockModbusUnit,
     freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
     before: float,
     after: float,
+    taken_as: str,
 ) -> None:
     em4m_unit.input[0x3A] = encode_float32(before)
     await _setup(hass, em4m_entry)
@@ -104,12 +108,17 @@ async def test_reset_or_wrap_sets_last_reset(
     state = hass.states.get(GRID)
     assert float(state.state) == pytest.approx(after, abs=0.01)
     assert dt_util.parse_datetime(state.attributes["last_reset"]) == dt_util.utcnow()
+    (warning,) = [r for r in caplog.records if "fell from" in r.getMessage()]
+    assert warning.levelname == "WARNING"
+    assert warning.getMessage().startswith(f"{GRID} fell from {before:.2f} to ")
+    assert warning.getMessage().endswith(f", taken as {taken_as}; counting on from 0")
 
 
 async def test_reset_while_home_assistant_was_down(
     hass: HomeAssistant,
     em4m_entry: MockConfigEntry,
     freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     # Before the restart, an hour ago, the meter read 5000; it now reads 1234.12.
     mock_restore_cache(
@@ -128,6 +137,9 @@ async def test_reset_while_home_assistant_was_down(
     state = hass.states.get(GRID)
     assert state.state == "1234.12"
     assert dt_util.parse_datetime(state.attributes["last_reset"]) == dt_util.utcnow()
+    assert "fell from 5000.00 to 1234.12 kWh in 60 min, taken as a meter reset" in (
+        caplog.text
+    )
 
 
 async def test_last_reset_survives_a_restart(

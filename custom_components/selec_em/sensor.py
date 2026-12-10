@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, override
 
@@ -32,7 +33,7 @@ from .const import (
     MODEL_EM2M,
     MODEL_EM4M,
 )
-from .counters import is_reset
+from .counters import COUNTER_TOP, is_reset, is_wrap
 from .entity import SelecEntity, SelecEntityDescription
 from .selec_em_modbus import EM4M, SelecMeter
 
@@ -45,6 +46,8 @@ if TYPE_CHECKING:
 
     from .billing import BillingCycle
     from .coordinator import SelecConfigEntry
+
+_LOGGER = logging.getLogger(__name__)
 
 # Coordinators poll; entities only read what they fetched.
 PARALLEL_UPDATES = 0
@@ -352,6 +355,16 @@ class SelecSensor(SelecEntity, SensorEntity):
         return self.entity_description.value_fn(self.coordinator.meter)
 
 
+def _duration(hours: float) -> str:
+    """Say how long a span was, in the unit that reads best."""
+    seconds = hours * 3600
+    if seconds < 120:  # noqa: PLR2004
+        return f"{seconds:.0f} s"
+    if hours < 2:  # noqa: PLR2004
+        return f"{seconds / 60:.0f} min"
+    return f"{hours:.1f} h"
+
+
 class SelecNetEnergySensor(SelecSensor, RestoreEntity):
     """
     A net energy counter, which falls during export.
@@ -393,8 +406,21 @@ class SelecNetEnergySensor(SelecSensor, RestoreEntity):
         if self._last_reading is not None:
             last, at = self._last_reading
             hours = (now - at).total_seconds() / 3600
-            if is_reset(last, value, hours, self.coordinator.meter.max_power):
+            max_power = self.coordinator.meter.max_power
+            if is_reset(last, value, hours, max_power):
                 self._attr_last_reset = now
+                _LOGGER.warning(
+                    "%s fell from %.2f to %.2f %s in %s, taken as %s; "
+                    "counting on from 0",
+                    self.entity_id,
+                    last,
+                    value,
+                    self.native_unit_of_measurement,
+                    _duration(hours),
+                    f"a wrap past {COUNTER_TOP}"
+                    if is_wrap(last, value, hours, max_power)
+                    else "a meter reset",
+                )
         self._last_reading = (value, now)
 
 

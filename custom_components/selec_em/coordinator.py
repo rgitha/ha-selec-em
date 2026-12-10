@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import (
 from modbus_connection import ModbusConnectionError, ModbusError, ModbusTimeoutError
 from modbus_connection.model import UpdateReport
 
+from .bus_log import BUS_LOG
 from .const import DOMAIN
 
 if TYPE_CHECKING:
@@ -57,20 +58,26 @@ class SelecCoordinator(DataUpdateCoordinator[UpdateReport]):
 
     @override
     async def _async_update_data(self) -> UpdateReport:
+        BUS_LOG.sync()
         try:
             report = await self._poll()
         except (ModbusConnectionError, ModbusTimeoutError) as err:
+            # Log the request that went unanswered before the failure itself.
+            BUS_LOG.flush_older(1.0)
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key="meter_unreachable",
                 translation_placeholders={"error": str(err)},
             ) from err
         except ModbusError as err:
+            BUS_LOG.flush_older(1.0)
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key="modbus_error",
                 translation_placeholders={"error": str(err)},
             ) from err
+        if report.failed:
+            BUS_LOG.flush_older(1.0)
         if not report.updated:
             raise UpdateFailed(
                 translation_domain=DOMAIN,

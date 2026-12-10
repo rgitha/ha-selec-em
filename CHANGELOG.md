@@ -18,7 +18,8 @@ All notable changes to this integration. The format follows
 - Live and energy readings polled on their own intervals, set at setup and
   under Configure.
 - Net energy counters with state class `total`; a meter reset or a wrap past
-  99999.99 is told from export by its size and sets `last_reset`.
+  99999.99 is told from export by its size, sets `last_reset` and is logged as
+  a warning.
 - DG running binary sensor and Grid power and DG power sensors, created on
   every EM4M whatever its dual source setting.
 - Configuration entities, read with each energy poll and read back after a
@@ -33,7 +34,10 @@ All notable changes to this integration. The format follows
 - Reconfigure flow for the connection and unit ID.
 - A port a YAML modbus hub uses is refused when adding or reconfiguring a
   meter, and a repair issue flags a hub that takes a meter's port later.
-- A 100 ms quiet gap on the line around each meter's requests, like a YAML
-  hub's `message_wait_milliseconds`, so a meter does not miss a request that
-  follows another meter's reply too closely.
+- A quiet gap on the line around each meter's requests, like a YAML hub's
+  `message_wait_milliseconds`: 200 ms for an EM2M, 100 ms for the EM4M, so a
+  meter does not miss a request that follows a reply too closely.
 - Diagnostics.
+- With debug logging on, one line per request on a serial line: what was sent,
+  what came back and when, and whether the reply was whole, in place of
+  tmodbus's line per received byte.

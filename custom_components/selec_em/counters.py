@@ -4,6 +4,13 @@ from __future__ import annotations
 
 # Below this a fall is jitter or rounding, never a reset.
 _SLACK = 1.0
+# The most a counter shows before it wraps to 0.
+COUNTER_TOP = 99999.99
+
+
+def _reach(hours: float, max_power: float) -> float:
+    """Return the most a counter can move in ``hours``, plus slack for jitter."""
+    return max_power * max(hours, 0.0) + _SLACK
 
 
 def is_reset(previous: float, current: float, hours: float, max_power: float) -> bool:
@@ -14,7 +21,13 @@ def is_reset(previous: float, current: float, hours: float, max_power: float) ->
     power allows. A larger fall is a reset from the meter's menu or over Modbus,
     or a wrap past 99999.99; either way the counter starts again from 0.
     """
-    return previous - current > max_power * max(hours, 0.0) + _SLACK
+    return previous - current > _reach(hours, max_power)
+
+
+def is_wrap(previous: float, current: float, hours: float, max_power: float) -> bool:
+    """Whether a reset is more likely a wrap past COUNTER_TOP than a reset to 0."""
+    reach = _reach(hours, max_power)
+    return previous >= COUNTER_TOP - reach and current <= reach
 
 
 def energy_step(

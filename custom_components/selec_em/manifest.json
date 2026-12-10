@@ -17,7 +17,7 @@
   "issue_tracker": "https://github.com/rgitha/ha-selec-em/issues",
   "loggers": [
     "modbus_connection",
-    "tmodbus"
+    "tmodbus.transport"
   ],
   "requirements": [],
   "version": "0.1.0"

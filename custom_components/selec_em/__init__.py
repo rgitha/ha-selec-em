@@ -11,6 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 from .billing import BillingCycle
+from .bus_log import BUS_LOG
 from .const import (
     BILLING_KEYS,
     CONF_ENERGY_INTERVAL,
@@ -154,7 +155,13 @@ async def _async_options_updated(hass: HomeAssistant, entry: SelecConfigEntry) -
 
 async def async_unload_entry(hass: HomeAssistant, entry: SelecConfigEntry) -> bool:
     """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded and not any(
+        other.entry_id != entry.entry_id
+        for other in hass.config_entries.async_loaded_entries(DOMAIN)
+    ):
+        BUS_LOG.stop()
+    return unloaded
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: SelecConfigEntry) -> None:

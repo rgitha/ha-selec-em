@@ -34,15 +34,14 @@ class SelecEntityDescription(EntityDescription):
 def device_info(entry: SelecConfigEntry) -> dr.DeviceInfo:
     """Describe the meter as a device."""
     meter = entry.runtime_data.meter
-    info = dr.DeviceInfo(
+    serial = meter.serial_number if isinstance(meter, EM4M) else None
+    return dr.DeviceInfo(
         identifiers={(DOMAIN, entry.entry_id)},
         manufacturer=MANUFACTURER,
         model=meter.model,
         name=entry.title,
+        serial_number=serial or None,
     )
-    if isinstance(meter, EM4M) and meter.serial_number:
-        info["serial_number"] = meter.serial_number
-    return info
 
 
 class SelecEntity(CoordinatorEntity[SelecCoordinator]):

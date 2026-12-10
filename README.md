@@ -51,10 +51,12 @@ this integration shares a port with any other integration built on Home
 Assistant's shared Modbus connections, as long as all use the same line
 settings.
 
-Each meter keeps the line quiet for 100 ms before and after its requests, like
-a YAML hub's `message_wait_milliseconds`. With 30 ms a meter now and then
-missed a request that came right after another meter's reply, and its readings
-went unavailable for a poll. Other devices on the port are not slowed by it.
+Each meter keeps the line quiet before and after its requests, like a YAML
+hub's `message_wait_milliseconds`: 200 ms for an EM2M, 100 ms for the EM4M.
+An EM2M misses a request that comes within about 30 ms of its own reply, and
+right after an EM2M's reply other meters now and then miss one too; with
+200 ms that dropped to about one request in 80 in testing. Other devices on
+the port are not slowed by it, except right after an EM2M.
 
 A modbus hub in `configuration.yaml` opens a link of its own instead. On a
 serial port or an RTU-over-TCP gateway its requests and the meters' would cross
@@ -201,6 +203,16 @@ the sensor's `last_reset`. Statistics and the Energy dashboard then start a new
 cycle instead of counting the fall. The last reading is kept across restarts,
 so a reset while Home Assistant is down is caught as well.
 
+Each one is logged as a warning, for example:
+
+```text
+sensor.selec_em4m_unit_10_grid_energy fell from 99999.12 to 0.42 kWh in 60 s, taken as a wrap past 99999.99; counting on from 0
+```
+
+It is taken as a wrap when the reading before was within what the meter can
+measure in that time of 99999.99 and the new one is as close to 0; otherwise
+as a reset.
+
 The meters' rollover counters are not used: the datasheets leave unclear what
 they count and whether a reset clears them.
 
@@ -213,6 +225,31 @@ integration reads the setting, so either works. The EM2M is always CDAB.
 
 **Download diagnostics** on the meter entry gives the settings and the last
 readings, the word order and whether a DG source is wired. Attach it to an issue.
+
+### Debug logging
+
+**Enable debug logging** on the integration's page also logs the traffic on the
+line, one line per request on each serial port, under
+`custom_components.selec_em.bus`:
+
+```text
+/dev/ttyUSB0: unit 10 input 710+1 | 112 ms quiet, sent 0A 04 02 C6 00 01 D1 34 | 7 B: 0A 04 02 00 2A 9D 2E | first after 19 ms, last after 25 ms | ok
+/dev/ttyUSB0: unit 10 input 710+1 | 104 ms quiet, sent 0A 04 02 C6 00 01 D1 34 at 08:36:19.090 | nothing back | nothing in 10.0 s
+/dev/ttyUSB0: unit 13 input 0+34 | 101 ms quiet, sent 0D 04 00 00 00 22 70 DF at 08:37:19.120 | 41 B: 0D 04 44 [...] | first after 18 ms, last after 60 ms | 41 of 73 B, incomplete
+/dev/ttyUSB0: unit 12 input 14+14 | 100 ms quiet, sent 0C 04 00 0E 00 0E 11 10 | 33 B: 0C 04 1C [...] | first after 17 ms, last after 52 ms | CRC failed
+```
+
+The quiet time is how long the line was idle before the request. A request
+with no whole reply is logged when its poll fails, just before the error. A
+reply that is fine is shortened to its first three and last two bytes; any
+other is shown whole (the last two are cut short here). Bytes that come with
+no request out are logged on their own line.
+
+tmodbus logs each piece of traffic a port hands over on its own line, and a USB
+adapter hands it over about a byte at a time. While debug logging is on, the
+integration takes tmodbus's `tmodbus.raw_traffic` logger over for this, which
+covers every integration using tmodbus, and hands it back when debug logging is
+turned off. Traffic other than serial or RTU over TCP is passed on unchanged.
 
 ## Versions
 

@@ -22,9 +22,8 @@ __all__ = [
 LIVE_COMPONENTS = ("live",)
 """The components one live poll reads."""
 
-# The quiet time the meters need on the line around each of their requests.
-# With 30 ms a meter now and then missed a request that followed another
-# meter's reply, which showed as a timeout; 100 ms has held in testing.
+# The quiet time the EM4M needs on the line around each of its requests. It
+# takes a request straight after its own reply; 100 ms is a margin.
 MESSAGE_SPACING = 0.1
 
 # Mains frequency bounds a plausible reading must fall inside.
@@ -92,10 +91,13 @@ class SelecMeter(Device):
     energy: Component
     settings: Component | None
 
+    message_spacing: ClassVar[float] = MESSAGE_SPACING
+    """The quiet time on the line before and after the meter's requests, in s."""
+
     def __init__(self, unit: ModbusUnit) -> None:
         """Initialize the meter and keep the line quiet around its requests."""
         super().__init__(unit)
-        unit.set_message_spacing(MESSAGE_SPACING)
+        unit.set_message_spacing(self.message_spacing)
 
     @property
     def frequency(self) -> float | None:

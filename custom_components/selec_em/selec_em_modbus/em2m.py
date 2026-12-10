@@ -72,6 +72,10 @@ class EM2M(SelecMeter):
     model: ClassVar[str] = "EM2M-1P-C-100A"
     # 276 V at Imax 100 A.
     max_power: ClassVar[float] = 27.6
+    # An EM2M misses a request that comes within about 30 ms of its own reply,
+    # and the next request to any meter is less reliable until about 200 ms
+    # after it: measured on a shared line with an EM4M and three EM2Ms.
+    message_spacing: ClassVar[float] = 0.2
 
     live: Em2mLive
     energy: Em2mEnergy
