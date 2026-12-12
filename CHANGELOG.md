@@ -38,6 +38,7 @@ All notable changes to this integration. The format follows
   `message_wait_milliseconds`: 200 ms for an EM2M, 100 ms for the EM4M, so a
   meter does not miss a request that follows a reply too closely.
 - A 2 s reply timeout in place of the 10 s default.
+- A `selec_em.test_pattern` action for timing the line by hand.
 - Meters load without waiting for their first polls, which run in the
   background; every configuration entity is created for its model.
 - Diagnostics.

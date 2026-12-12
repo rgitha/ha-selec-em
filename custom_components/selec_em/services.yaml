@@ -1,0 +1,12 @@
+test_pattern:
+  fields:
+    meter:
+      required: false
+      selector:
+        device:
+          integration: selec_em
+    pattern:
+      required: true
+      example: "(3000-11h-200-10l){20}"
+      selector:
+        text:

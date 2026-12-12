@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import timedelta
@@ -55,9 +56,41 @@ class SelecCoordinator(DataUpdateCoordinator[UpdateReport]):
         self.group = group
         self._poll = poll
         self._failing: set[str] = set()
+        # For the test pattern action: polling can be paused, and idle is
+        # clear while a poll is under way.
+        self._paused_interval: timedelta | None = None
+        self.idle = asyncio.Event()
+        self.idle.set()
+
+    def pause(self) -> None:
+        """Stop polling until resume()."""
+        if self.update_interval is not None:
+            self._paused_interval = self.update_interval
+            self.update_interval = None
+            self._unschedule_refresh()
+
+    def resume(self) -> None:
+        """Poll again on the interval paused."""
+        if self._paused_interval is not None:
+            self.update_interval = self._paused_interval
+            self._paused_interval = None
+            self._schedule_refresh()
 
     @override
     async def _async_update_data(self) -> UpdateReport:
+        if self._paused_interval is not None:
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="modbus_error",
+                translation_placeholders={"error": "paused for a test pattern"},
+            )
+        self.idle.clear()
+        try:
+            return await self._async_poll_once()
+        finally:
+            self.idle.set()
+
+    async def _async_poll_once(self) -> UpdateReport:
         BUS_LOG.sync()
         try:
             report = await self._poll()

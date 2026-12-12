@@ -1,0 +1,73 @@
+"""The integration's actions."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import voluptuous as vol
+from homeassistant.core import ServiceCall, ServiceResponse, SupportsResponse, callback
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
+
+from .const import DOMAIN
+from .helpers import bus_id
+from .line_test import PatternError, async_run
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.core import HomeAssistant
+
+SERVICE_TEST_PATTERN = "test_pattern"
+ATTR_METER = "meter"
+ATTR_PATTERN = "pattern"
+
+TEST_PATTERN_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_METER): cv.string,
+        vol.Required(ATTR_PATTERN): vol.All(cv.string, vol.Length(min=1, max=1000)),
+    }
+)
+
+
+def _meter_entry(hass: HomeAssistant, device_id: str | None) -> ConfigEntry:
+    """Find the loaded meter entry for a device, or the only port's if none."""
+    loaded = hass.config_entries.async_loaded_entries(DOMAIN)
+    if device_id is None:
+        ports = {bus_id(entry.data) for entry in loaded}
+        if len(ports) != 1:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="choose_meter"
+            )
+        return loaded[0]
+    device = dr.async_get(hass).async_get(device_id)
+    for entry in loaded:
+        if device is not None and entry.entry_id in device.config_entries:
+            return entry
+    raise ServiceValidationError(
+        translation_domain=DOMAIN, translation_key="no_such_meter"
+    )
+
+
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
+    """Register the integration's actions."""
+
+    async def test_pattern(call: ServiceCall) -> ServiceResponse:
+        entry = _meter_entry(hass, call.data.get(ATTR_METER))
+        try:
+            return await async_run(hass, entry, call.data[ATTR_PATTERN].strip())
+        except PatternError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="bad_pattern",
+                translation_placeholders={"error": str(err)},
+            ) from err
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_TEST_PATTERN,
+        test_pattern,
+        schema=TEST_PATTERN_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )

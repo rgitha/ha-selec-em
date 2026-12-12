@@ -64,7 +64,8 @@ def _ms(seconds: float) -> str:
     return f"{seconds * 1000:.0f} ms"
 
 
-def _clock(stamp: float) -> str:
+def clock(stamp: float) -> str:
+    """Show a time of day to the millisecond."""
     millis = int(stamp % 1 * 1000)
     return f"{time.strftime('%H:%M:%S', time.localtime(stamp))}.{millis:03d}"
 
@@ -112,31 +113,27 @@ class _Exchange:
     reply: bytearray = field(default_factory=bytearray)
     first: float | None = None
     last: float | None = None
-    longest_gap: float = 0.0
+    tag: str | None = None
 
     def add(self, data: bytes, stamp: float) -> None:
         if self.first is None:
             self.first = stamp
-        elif self.last is not None:
-            self.longest_gap = max(self.longest_gap, stamp - self.last)
         self.last = stamp
         self.reply.extend(data)
 
-    def head(self) -> str:
-        text = f"{describe_request(self.request)} | "
-        if self.quiet is not None:
-            text += f"{_ms(self.quiet)} quiet, "
-        return text + f"sent {_hex(self.request)}"
+    def head(self) -> list[str]:
+        quiet = "NA" if self.quiet is None else _ms(self.quiet)
+        parts = [describe_request(self.request), f"quiet: {quiet}"]
+        parts.append(f"sent: {_hex(self.request)}")
+        return parts
 
     def timing(self) -> str:
         if self.first is None or self.last is None:
             return ""
-        text = f"first after {_ms(self.first - self.sent)}"
-        if self.last != self.first:
-            text += f", last after {_ms(self.last - self.sent)}"
-        if self.longest_gap >= 0.001:  # noqa: PLR2004
-            text += f", longest gap {_ms(self.longest_gap)}"
-        return text
+        return (
+            f"reply begin: {_ms(self.first - self.sent)}, "
+            f"end: {_ms(self.last - self.sent)}"
+        )
 
     def verdict(self) -> str | None:
         """Return how the reply ended, or None while it may still come."""
@@ -179,7 +176,10 @@ class _Stream:
     def sent(self, data: bytes, stamp: float) -> None:
         self.close()
         quiet = None if self.activity is None else stamp - self.activity
-        self.exchange = _Exchange(bytes(data), stamp, quiet)
+        tag = None
+        if BUS_LOG.tag is not None and bytes(data).startswith(BUS_LOG.tag[0]):
+            tag, BUS_LOG.tag = BUS_LOG.tag[1], None
+        self.exchange = _Exchange(bytes(data), stamp, quiet, tag=tag)
         self.activity = stamp
 
     def received(self, data: bytes, stamp: float) -> None:
@@ -208,7 +208,7 @@ class _Stream:
             reply = exchange.reply
             expected = expected_reply_length(exchange.request, reply)
             if not reply:
-                verdict = f"nothing in {now - exchange.sent:.1f} s"
+                verdict = f"timed out after {now - exchange.sent:.1f} s"
             elif expected is None or reply[0] != exchange.request[0]:
                 verdict = "no reply frame in it"
             else:
@@ -217,11 +217,11 @@ class _Stream:
         if self.stray:
             stamp = self.stray_at or 0.0
             _LOGGER.debug(
-                "%s%d B with no request pending, from %s: %s",
+                "%sreceived: %d B, %s | no request pending, from %s",
                 self.prefix,
                 len(self.stray),
-                _clock(stamp),
                 _hex(self.stray),
+                clock(stamp),
             )
             self.stray.clear()
             self.stray_at = None
@@ -233,19 +233,26 @@ class _Stream:
     def _log(self, exchange: _Exchange, verdict: str, *, late: bool = False) -> None:
         reply = exchange.reply
         if not reply:
-            got = "nothing back"
+            got = "received: nothing"
         elif verdict.startswith("ok") and len(reply) > _SHORT_REPLY:
-            got = f"{len(reply)} B: {_hex(reply[:3])} … {_hex(reply[-2:])}"
+            got = f"received: {len(reply)} B, {_hex(reply[:3])} … {_hex(reply[-2:])}"
         else:
-            got = f"{len(reply)} B: {_hex(reply)}"
-        parts = [exchange.head()]
-        if late:
-            parts[0] += f" at {_clock(exchange.sent)}"
-        parts.append(got)
+            got = f"received: {len(reply)} B, {_hex(reply)}"
+        parts = [*exchange.head(), got]
         if timing := exchange.timing():
             parts.append(timing)
         parts.append(verdict)
-        _LOGGER.debug("%s%s", self.prefix, " | ".join(parts))
+        # A line logged after its request (a timeout) says when that went out.
+        logged = list(parts)
+        if late:
+            logged[len(exchange.head()) - 1] += f" at {clock(exchange.sent)}"
+        if exchange.tag:
+            # A test pattern names the request in place of the port, and takes
+            # the line back for its own report, which is timed already.
+            BUS_LOG.tagged[exchange.tag] = f"{exchange.tag} | {' | '.join(parts)}"
+            _LOGGER.debug("%s | %s", exchange.tag, " | ".join(logged))
+        else:
+            _LOGGER.debug("%s%s", self.prefix, " | ".join(logged))
 
 
 def _line_of(frame: FrameType | None) -> tuple[int, str]:
@@ -317,6 +324,11 @@ class _BusLog:
 
     def __init__(self) -> None:
         self.handler: BusLogHandler | None = None
+        # For the test pattern action: a request's first bytes and the name to
+        # log it under, set just before it and taken by the request that
+        # matches; and the lines logged under such names.
+        self.tag: tuple[bytes, str] | None = None
+        self.tagged: dict[str, str] = {}
         self._saved: tuple[int, bool] = (logging.NOTSET, True)
 
     def sync(self) -> None:

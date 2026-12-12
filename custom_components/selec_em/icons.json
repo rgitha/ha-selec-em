@@ -58,5 +58,10 @@
         }
       }
     }
+  },
+  "services": {
+    "test_pattern": {
+      "service": "mdi:sine-wave"
+    }
   }
 }

@@ -102,8 +102,10 @@ async def test_reply_in_one_line(caplog: pytest.LogCaptureFixture) -> None:
 
     lines = _bus_lines(caplog)
     assert len(lines) == 1
-    assert lines[0].startswith(f"{PORT}: unit 10 input 710+1 | sent 0A 04 02 C6")
-    assert "7 B: 0A 04 02 00 2A" in lines[0]
+    assert lines[0].startswith(
+        f"{PORT}: unit 10 input 710+1 | quiet: NA | sent: 0A 04 02 C6"
+    )
+    assert "received: 7 B, 0A 04 02 00 2A" in lines[0]
     assert lines[0].endswith("| ok")
     # The per-byte lines are not logged.
     # The per-byte lines stay off the parent loggers.
@@ -119,8 +121,8 @@ async def test_timeout_logged_at_flush(caplog: pytest.LogCaptureFixture) -> None
     assert _bus_lines(caplog) == []
     BUS_LOG.flush_older(0.0)
     (line,) = _bus_lines(caplog)
-    assert "| nothing back |" in line
-    assert "nothing in 0." in line
+    assert "| received: nothing |" in line
+    assert "timed out after 0." in line
 
 
 @pytest.mark.usefixtures("bus_log")
@@ -134,7 +136,7 @@ async def test_incomplete_reply(caplog: pytest.LogCaptureFixture) -> None:
         await task
     BUS_LOG.flush_older(0.0)
     (line,) = _bus_lines(caplog)
-    assert "4 B: 0A 04 02 00" in line
+    assert "received: 4 B, 0A 04 02 00" in line
     assert line.endswith("4 of 7 B, incomplete")
 
 
@@ -149,7 +151,7 @@ async def test_crc_failed(caplog: pytest.LogCaptureFixture) -> None:
         await task
     line = _bus_lines(caplog)[0]
     assert line.endswith("| CRC failed")
-    assert "7 B: 0A 04 02 00 2A" in line
+    assert "received: 7 B, 0A 04 02 00 2A" in line
 
 
 @pytest.mark.usefixtures("bus_log")
@@ -171,8 +173,8 @@ async def test_stray_bytes(caplog: pytest.LogCaptureFixture) -> None:
     protocol.data_received(b"\x01\x02")
     BUS_LOG.flush_older(0.0)
     (line,) = _bus_lines(caplog)
-    assert "2 B with no request pending" in line
-    assert line.endswith(": 01 02")
+    assert "received: 2 B, 01 02 | no request pending" in line
+    assert "no request pending, from " in line
 
 
 @pytest.mark.usefixtures("bus_log")

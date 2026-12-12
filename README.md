@@ -253,13 +253,15 @@ line, one line per request on each serial port, under
 `custom_components.selec_em.bus`:
 
 ```text
-/dev/ttyUSB0: unit 10 input 710+1 | 112 ms quiet, sent 0A 04 02 C6 00 01 D1 34 | 7 B: 0A 04 02 00 2A 9D 2E | first after 19 ms, last after 25 ms | ok
-/dev/ttyUSB0: unit 10 input 710+1 | 104 ms quiet, sent 0A 04 02 C6 00 01 D1 34 at 08:36:19.090 | nothing back | nothing in 10.0 s
-/dev/ttyUSB0: unit 13 input 0+34 | 101 ms quiet, sent 0D 04 00 00 00 22 70 DF at 08:37:19.120 | 41 B: 0D 04 44 [...] | first after 18 ms, last after 60 ms | 41 of 73 B, incomplete
-/dev/ttyUSB0: unit 12 input 14+14 | 100 ms quiet, sent 0C 04 00 0E 00 0E 11 10 | 33 B: 0C 04 1C [...] | first after 17 ms, last after 52 ms | CRC failed
+/dev/ttyUSB0: unit 10 input 710+1 | quiet: 112 ms | sent: 0A 04 02 C6 00 01 D1 34 | received: 7 B, 0A 04 02 00 2A 9D 2E | reply begin: 19 ms, end: 25 ms | ok
+/dev/ttyUSB0: unit 10 input 710+1 | quiet: 104 ms | sent: 0A 04 02 C6 00 01 D1 34 at 08:36:19.090 | received: nothing | timed out after 2.0 s
+/dev/ttyUSB0: unit 13 input 0+34 | quiet: 101 ms | sent: 0D 04 00 00 00 22 70 DF at 08:37:19.120 | received: 41 B, 0D 04 44 [...] | reply begin: 18 ms, end: 60 ms | 41 of 73 B, incomplete
+/dev/ttyUSB0: unit 12 input 14+14 | quiet: 100 ms | sent: 0C 04 00 0E 00 0E 11 10 | received: 33 B, 0C 04 1C [...] | reply begin: 17 ms, end: 52 ms | CRC failed
 ```
 
-The quiet time is how long the line was idle before the request. A request
+The quiet time is how long the line was idle before the request; `reply begin`
+and `end` are when the reply's first and last bytes came, counted from when the
+request went out. A request
 with no whole reply is logged when its poll fails, just before the error. A
 reply that is fine is shortened to its first three and last two bytes; any
 other is shown whole (the last two are cut short here). Bytes that come with
@@ -270,6 +272,12 @@ adapter hands it over about a byte at a time. While debug logging is on, the
 integration takes tmodbus's `tmodbus.raw_traffic` logger over for this, which
 covers every integration using tmodbus, and hands it back when debug logging is
 turned off. Traffic other than serial or RTU over TCP is passed on unchanged.
+
+### Test pattern
+
+The `selec_em.test_pattern` action runs a request pattern you write on a
+meter's port and returns every request with what came back, for debugging the
+line by hand. See [TEST_PATTERN.md](TEST_PATTERN.md).
 
 ## Versions
 
