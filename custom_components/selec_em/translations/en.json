@@ -567,7 +567,7 @@
         },
         "pattern": {
           "name": "Pattern",
-          "description": "Steps separated by -: 11h, 10l, 10e for a unit's settings, live or energy read; 10i0+58 or 11h13+1 for exact reads; a number for a gap in ms; a group in brackets followed by '{'5'}' to repeat it 5 times."
+          "description": "Steps separated by -: 11h, 10l, 10e for a unit's settings, live or energy read; 10i0+58 or 11h13+1 for exact reads; a number for a wait in ms; a group in round brackets followed by a count in curly brackets repeats it."
         }
       }
     }
