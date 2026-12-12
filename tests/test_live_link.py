@@ -146,7 +146,7 @@ async def test_two_meters_share_one_gateway(hass: HomeAssistant) -> None:
         assert em4m["type"] is FlowResultType.CREATE_ENTRY, em4m
         em2m = await _add_meter(hass, port, MODEL_EM2M, EM2M_UNIT)
         assert em2m["type"] is FlowResultType.CREATE_ENTRY, em2m
-        await hass.async_block_till_done()
+        await hass.async_block_till_done(wait_background_tasks=True)
 
         entries = hass.config_entries.async_entries(DOMAIN)
         assert [entry.state for entry in entries] == [ConfigEntryState.LOADED] * 2

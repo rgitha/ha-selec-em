@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from homeassistant.components.modbus import async_get_unit
 from homeassistant.const import Platform
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
@@ -65,14 +66,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: SelecConfigEntry) -> boo
     energy = SelecCoordinator(
         hass, entry, meter, GROUP_ENERGY, meter.async_update_energy, energy_interval
     )
-    # One after the other: the first poll also reads the meter's settings.
-    await live.async_config_entry_first_refresh()
-    await energy.async_config_entry_first_refresh()
-
     billing = _billing(hass, entry, meter)
     entry.runtime_data = SelecRuntimeData(meter, live, energy, billing)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    # Every entity is created now; the meter is read in the background, and
+    # its entities are unavailable until their first poll lands.
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # The serial number comes with the meter's first answer, whenever that is.
+    entry.async_on_unload(live.async_add_listener(lambda: _fill_in_serial(hass, entry)))
+    entry.async_create_background_task(
+        hass, _async_first_polls(hass, entry), f"{DOMAIN} first polls {entry.entry_id}"
+    )
     if billing is not None:
         # After the platforms: the lookup needs the energy sensor's entity id.
         entry.async_on_unload(billing.async_stop)
@@ -80,6 +84,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: SelecConfigEntry) -> boo
             hass, billing.async_start(energy), f"{DOMAIN} billing {entry.entry_id}"
         )
     return True
+
+
+async def _async_first_polls(hass: HomeAssistant, entry: SelecConfigEntry) -> None:
+    """Poll live, then energy, straight away rather than at their intervals."""
+    runtime = entry.runtime_data
+    await runtime.live.async_refresh()
+    await runtime.energy.async_refresh()
+
+
+def _fill_in_serial(hass: HomeAssistant, entry: SelecConfigEntry) -> None:
+    """Put the EM4M's serial number on its device once the meter has given it."""
+    meter = entry.runtime_data.meter
+    serial = getattr(meter, "serial_number", None)
+    if not serial:
+        return
+    registry = dr.async_get(hass)
+    device = registry.async_get_device_by_identifier(
+        (DOMAIN, entry.entry_id), entry.entry_id
+    )
+    if device is not None and device.serial_number != serial:
+        registry.async_update_device(device.id, serial_number=serial)
 
 
 def _yaml_issue_id(entry: SelecConfigEntry) -> str:

@@ -90,6 +90,20 @@ row every few seconds, and halves the bus time each meter takes.
 > on purpose: the right interval depends on how busy a bus is and how much
 > history a user wants to keep.
 
+### At startup
+
+Each meter's entities are created as soon as Home Assistant loads it, without
+waiting for the meter: its first live and energy polls then run in the
+background, and its entities show unavailable until they land, usually within
+a second or two. A meter that does not answer still loads; its entities stay
+unavailable and come back on the first poll it answers. The EM4M's serial
+number is put on its device page with its first answer.
+
+> Home Assistant's guidelines ask an integration to check that its device
+> answers before it finishes loading. This one does not, on purpose: many
+> meters share one serial line, and a check of every meter at each start would
+> hold Home Assistant's startup behind all of them.
+
 ## Billing cycle
 
 Set **Meter reading day** (setup or **Configure**) to the day of the month the
@@ -180,7 +194,8 @@ energy, maximum demand reactive and apparent, import and export energy.
 ### Configuration
 
 Each meter's device page has a **Configuration** section with the settings
-below. They are read with every energy poll, so a change on the front panel
+below. Every meter has them all; one the meter refuses shows unavailable. They
+are read with every energy poll, so a change on the front panel
 shows within one energy interval. A change made here is written to the meter
 and read back; if the meter refuses it or keeps its old value, Home Assistant
 shows an error and the entity keeps the meter's value.

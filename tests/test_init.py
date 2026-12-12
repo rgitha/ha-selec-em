@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from typing import TYPE_CHECKING
+from unittest.mock import patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
@@ -152,15 +153,52 @@ async def test_two_meters_on_one_bus(
     assert em2m_entry.state is ConfigEntryState.LOADED
 
 
-async def test_silent_meter_retries_setup(
-    hass: HomeAssistant, em4m_entry: MockConfigEntry, em4m_unit: MockModbusUnit
+async def test_silent_meter_loads_unavailable(
+    hass: HomeAssistant,
+    em4m_entry: MockConfigEntry,
+    em4m_unit: MockModbusUnit,
+    freezer: FrozenDateTimeFactory,
 ) -> None:
+    """A meter that does not answer loads anyway and fills in once it does."""
     em4m_unit.fail_requests(ModbusTimeoutError())
-    em4m_entry.add_to_hass(hass)
-    await hass.config_entries.async_setup(em4m_entry.entry_id)
+    await _setup(hass, em4m_entry)
+
+    assert em4m_entry.state is ConfigEntryState.LOADED
+    voltage = _entity_id(hass, em4m_entry, "voltage_l1_n")
+    assert hass.states.get(voltage).state == "unavailable"
+    registry = dr.async_get(hass)
+    device = registry.async_get_device_by_identifier(
+        (DOMAIN, em4m_entry.entry_id), em4m_entry.entry_id
+    )
+    assert device is not None
+    assert device.serial_number is None
+
+    em4m_unit.fail_requests(None)
+    freezer.tick(timedelta(seconds=10))
+    async_fire_time_changed(hass)
     await hass.async_block_till_done()
 
-    assert em4m_entry.state is ConfigEntryState.SETUP_RETRY
+    assert hass.states.get(voltage).state == "231.2"
+    device = registry.async_get(device.id)
+    assert device is not None
+    assert device.serial_number == "00A1B2C3"
+
+
+async def test_setup_waits_for_no_reads(
+    hass: HomeAssistant, em4m_entry: MockConfigEntry
+) -> None:
+    """Setup returns with every entity before any poll, and polls after."""
+    em4m_entry.add_to_hass(hass)
+    with patch(
+        "custom_components.selec_em._async_first_polls", return_value=None
+    ) as polls:
+        assert await hass.config_entries.async_setup(em4m_entry.entry_id)
+    polls.assert_called_once()
+    assert hass.states.get(_entity_id(hass, em4m_entry, "voltage_l1_n")) is not None
+    terminals = er.async_get(hass).async_get_entity_id(
+        "select", DOMAIN, f"{em4m_entry.entry_id}_input_terminals"
+    )
+    assert terminals is not None
 
 
 async def test_groups_poll_on_their_own_intervals(

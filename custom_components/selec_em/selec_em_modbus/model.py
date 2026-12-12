@@ -82,7 +82,7 @@ class SelecMeter(Device):
     energy_components: ClassVar[tuple[str, ...]] = ("energy", "settings")
     """The components one energy poll reads: the counters and the settings.
 
-    A settings component the meter refuses at setup is ``None`` and skipped.
+    A settings block the meter refuses lands in the poll's ``failed``.
     """
 
     max_power: ClassVar[float] = 0.0

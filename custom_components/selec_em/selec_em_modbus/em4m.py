@@ -185,9 +185,9 @@ _WORD_ORDERS: dict[int, WordOrder] = {0: "little", 1: "big"}
 class EM4M(SelecMeter):
     """A Selec EM4M-3P-C-100A meter.
 
-    Setup reads the meter's float word order (40070) and serial number, and
-    finds out which settings blocks the meter serves. A meter that refuses the
-    word order register is read big-endian, the factory order.
+    Setup, run by the first poll, reads the meter's float word order (40070)
+    and serial number. A meter that refuses the word order register is read
+    big-endian, the factory order.
     """
 
     model: ClassVar[str] = "EM4M-3P-C-100A"
@@ -218,8 +218,6 @@ class EM4M(SelecMeter):
         self.energy = with_word_order(Em4mEnergy, word_order)(self.modbus_unit)
 
     async def _async_setup(self) -> None:
-        self.settings = await read_optional(Em4mSettings(self.modbus_unit))
-        self.terminals = await read_optional(Em4mTerminals(self.modbus_unit))
         if self._forced_word_order is None:
             endianness = await read_optional(Em4mEndianness(self.modbus_unit))
             code = None if endianness is None else endianness.word_order_code

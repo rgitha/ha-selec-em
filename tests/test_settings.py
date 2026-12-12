@@ -181,5 +181,10 @@ async def test_meter_without_input_terminals(
     em4m_unit.fail_read(46, IllegalDataAddressError())
     await _setup(hass, em4m_entry)
 
-    assert _entity_id(hass, em4m_entry, "select", "input_terminals") is None
-    assert _entity_id(hass, em4m_entry, "select", "wiring") is not None
+    # Every setting is created; one the meter refuses is unavailable.
+    terminals = _entity_id(hass, em4m_entry, "select", "input_terminals")
+    assert terminals is not None
+    assert hass.states.get(terminals).state == "unavailable"
+    wiring = _entity_id(hass, em4m_entry, "select", "wiring")
+    assert wiring is not None
+    assert hass.states.get(wiring).state != "unavailable"

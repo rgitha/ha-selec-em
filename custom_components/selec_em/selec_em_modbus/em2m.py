@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar
 
-from modbus_connection.model import Component, integer, read_optional
+from modbus_connection.model import Component, integer
 
 from .fields import measurement, with_word_order
 from .model import SelecMeter, backlight_seconds
@@ -86,10 +86,6 @@ class EM2M(SelecMeter):
         self.live = _Em2mLiveCdab(unit)
         self.energy = _Em2mEnergyCdab(unit)
         self.settings = Em2mSettings(unit)
-
-    async def _async_setup(self) -> None:
-        """Find out whether the meter serves its settings block."""
-        self.settings = await read_optional(Em2mSettings(self.modbus_unit))
 
     @property
     def frequency(self) -> float | None:

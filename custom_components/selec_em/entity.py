@@ -34,14 +34,17 @@ class SelecEntityDescription(EntityDescription):
 def device_info(entry: SelecConfigEntry) -> dr.DeviceInfo:
     """Describe the meter as a device."""
     meter = entry.runtime_data.meter
-    serial = meter.serial_number if isinstance(meter, EM4M) else None
-    return dr.DeviceInfo(
+    info = dr.DeviceInfo(
         identifiers={(DOMAIN, entry.entry_id)},
         manufacturer=MANUFACTURER,
         model=meter.model,
         name=entry.title,
-        serial_number=serial or None,
     )
+    # Known only once the meter has answered; left out until then, so the
+    # serial number the device already has is kept.
+    if isinstance(meter, EM4M) and meter.serial_number:
+        info.serial_number = meter.serial_number
+    return info
 
 
 class SelecEntity(CoordinatorEntity[SelecCoordinator]):
@@ -84,10 +87,6 @@ class SelecSettingDescription(SelecEntityDescription):
     """The meter component that holds the setting."""
     field: str
     """The setting's field in that component."""
-
-    def served_by(self, meter: SelecMeter) -> bool:
-        """Whether the meter serves the setting's component."""
-        return getattr(meter, self.component, None) is not None
 
     def read(self, meter: SelecMeter) -> Any:
         """Return the setting from the last poll; ``None`` before one."""

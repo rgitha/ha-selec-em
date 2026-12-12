@@ -56,12 +56,10 @@ async def async_setup_entry(
     entry: SelecConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the numeric settings the meter serves."""
-    meter = entry.runtime_data.meter
+    """Set up the numeric settings."""
     async_add_entities(
         SelecSettingNumber(entry, description)
         for description in NUMBERS.get(entry.data[CONF_MODEL], ())
-        if description.served_by(meter)
     )
 
 
