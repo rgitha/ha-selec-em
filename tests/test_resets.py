@@ -36,7 +36,7 @@ async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
         config_entry=entry,
     )
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 async def _energy_poll(
@@ -49,7 +49,7 @@ async def _energy_poll(
     unit.input[0x3A] = encode_float32(reading)
     freezer.tick(timedelta(seconds=60))
     async_fire_time_changed(hass)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 async def test_grid_energy_is_a_net_total(

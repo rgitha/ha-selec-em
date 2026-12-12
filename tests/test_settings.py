@@ -25,7 +25,7 @@ pytestmark = pytest.mark.usefixtures("mock_get_unit")
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 def _entity_id(
@@ -170,7 +170,7 @@ async def test_change_on_the_front_panel_shows_after_an_energy_poll(
     em4m_unit.holding[4] = 1
 
     await em4m_entry.runtime_data.energy.async_refresh()
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert hass.states.get(entity_id).state == "3p3w"
 

@@ -291,7 +291,7 @@ async def test_setting_a_reading_day_reloads(hass: HomeAssistant) -> None:
     hass.config_entries.async_update_entry(
         entry, options={**OPTIONS, CONF_READING_DAY: 5}
     )
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert er.async_get(hass).async_get_entity_id(
         "sensor", DOMAIN, f"{entry.entry_id}_active_energy_total_current_cycle"

@@ -163,7 +163,7 @@ async def _load(hass: HomeAssistant, *entries: MockConfigEntry) -> None:
     for entry in entries:
         entry.add_to_hass(hass)
         assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 async def test_new_line_settings_change_the_meters_on_the_port(
@@ -194,7 +194,7 @@ async def test_new_line_settings_change_the_meters_on_the_port(
             CONF_BILLING: {},
         },
     )
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_BAUDRATE] == 19200
@@ -226,7 +226,7 @@ async def test_new_meter_not_answering_leaves_the_port_as_it_was(
             CONF_BILLING: {},
         },
     )
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert result["errors"] == {"base": "cannot_connect"}
     assert em4m_entry.data == EM4M_DATA
@@ -489,7 +489,7 @@ async def test_reconfigure_line_settings_change_the_meters_on_the_port(
     assert result["description_placeholders"]["meters"] == "Selec EM2M unit 11"
 
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
@@ -514,7 +514,7 @@ async def test_reconfigure_line_settings_failing_restores_the_port(
         {**SERIAL_INPUT, CONF_BAUDRATE: "19200", CONF_UNIT_ID: EM4M_UNIT},
     )
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "reconfigure_serial"
@@ -568,7 +568,7 @@ async def test_reconfigure_new_line_settings_of_a_loaded_meter(
 ) -> None:
     em4m_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(em4m_entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert em4m_entry.state is ConfigEntryState.LOADED
 
     result = await _start_reconfigure(hass, em4m_entry, TYPE_SERIAL)

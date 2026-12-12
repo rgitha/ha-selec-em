@@ -173,5 +173,5 @@ async def test_two_meters_share_one_gateway(hass: HomeAssistant) -> None:
 
         for entry in entries:
             assert await hass.config_entries.async_unload(entry.entry_id)
-        await hass.async_block_till_done()
+        await hass.async_block_till_done(wait_background_tasks=True)
         assert async_get_connection_info(hass) == []

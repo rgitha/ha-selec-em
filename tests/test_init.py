@@ -36,7 +36,7 @@ pytestmark = pytest.mark.usefixtures("mock_get_unit")
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 def _entity_id(
@@ -176,7 +176,7 @@ async def test_silent_meter_loads_unavailable(
     em4m_unit.fail_requests(None)
     freezer.tick(timedelta(seconds=10))
     async_fire_time_changed(hass)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert hass.states.get(voltage).state == "231.2"
     device = registry.async_get(device.id)
@@ -213,7 +213,7 @@ async def test_groups_poll_on_their_own_intervals(
 
     freezer.tick(timedelta(seconds=10))
     async_fire_time_changed(hass)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert (
         hass.states.get(_entity_id(hass, em4m_entry, "active_power_total")).state
@@ -226,7 +226,7 @@ async def test_groups_poll_on_their_own_intervals(
 
     freezer.tick(timedelta(seconds=50))
     async_fire_time_changed(hass)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert (
         hass.states.get(_entity_id(hass, em4m_entry, "mains_active_energy")).state
@@ -243,7 +243,7 @@ async def test_options_change_intervals_without_reload(
     hass.config_entries.async_update_entry(
         em4m_entry, options={CONF_LIVE_INTERVAL: 2, CONF_ENERGY_INTERVAL: 300}
     )
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert em4m_entry.runtime_data is runtime
     assert runtime.live.update_interval == timedelta(seconds=2)
@@ -261,7 +261,7 @@ async def test_failed_live_poll_makes_live_entities_unavailable(
 
     freezer.tick(timedelta(seconds=10))
     async_fire_time_changed(hass)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert (
         hass.states.get(_entity_id(hass, em4m_entry, "voltage_l1_n")).state
@@ -277,7 +277,7 @@ async def test_unload(hass: HomeAssistant, em4m_entry: MockConfigEntry) -> None:
     await _setup(hass, em4m_entry)
 
     assert await hass.config_entries.async_unload(em4m_entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert em4m_entry.state is ConfigEntryState.NOT_LOADED
 

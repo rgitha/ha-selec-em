@@ -105,7 +105,7 @@ async def test_repair_issue_while_a_hub_shares_the_port(
     _add_yaml_hub(hass, "hub1", ("serial", PORT))
     em4m_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(em4m_entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     issue_id = f"yaml_hub_on_bus_{em4m_entry.entry_id}"
     issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
@@ -115,5 +115,5 @@ async def test_repair_issue_while_a_hub_shares_the_port(
     # The hub is gone after the next restart.
     hass.data[DATA_MODBUS_HUBS].clear()
     assert await hass.config_entries.async_reload(em4m_entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
