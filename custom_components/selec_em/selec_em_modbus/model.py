@@ -12,6 +12,7 @@ from modbus_connection.model import Component, Device, UpdateReport
 __all__ = [
     "LIVE_COMPONENTS",
     "MESSAGE_SPACING",
+    "REPLY_TIMEOUT",
     "SelecMeter",
     "SelecValidationError",
     "SelecWriteError",
@@ -25,6 +26,10 @@ LIVE_COMPONENTS = ("live",)
 # The quiet time the EM4M needs on the line around each of its requests. It
 # takes a request straight after its own reply; 100 ms is a margin.
 MESSAGE_SPACING = 0.1
+
+# How long to wait for a reply. The meters answer within about 0.3 s, and a
+# request that goes unanswered holds the whole line until this runs out.
+REPLY_TIMEOUT = 2.0
 
 # Mains frequency bounds a plausible reading must fall inside.
 _MIN_FREQUENCY = 40.0
@@ -95,9 +100,10 @@ class SelecMeter(Device):
     """The quiet time on the line before and after the meter's requests, in s."""
 
     def __init__(self, unit: ModbusUnit) -> None:
-        """Initialize the meter and keep the line quiet around its requests."""
+        """Initialize the meter: its line gap and its reply timeout."""
         super().__init__(unit)
         unit.set_message_spacing(self.message_spacing)
+        unit.require_timeout(REPLY_TIMEOUT)
 
     @property
     def frequency(self) -> float | None:

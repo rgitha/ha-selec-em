@@ -37,6 +37,7 @@ All notable changes to this integration. The format follows
 - A quiet gap on the line around each meter's requests, like a YAML hub's
   `message_wait_milliseconds`: 200 ms for an EM2M, 100 ms for the EM4M, so a
   meter does not miss a request that follows a reply too closely.
+- A 2 s reply timeout in place of the 10 s default.
 - Diagnostics.
 - With debug logging on, one line per request on a serial line: what was sent,
   what came back and when, and whether the reply was whole, in place of

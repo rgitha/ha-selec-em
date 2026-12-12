@@ -58,6 +58,11 @@ right after an EM2M's reply other meters now and then miss one too; with
 200 ms that dropped to about one request in 80 in testing. Other devices on
 the port are not slowed by it, except right after an EM2M.
 
+The meters also ask for a 2 s reply timeout in place of the 10 s default, so
+a request that goes unanswered holds the port for 2 s. If another device on
+the port asks for longer, the port keeps that. The 2 s applies from when the
+link opens, normally at Home Assistant's start.
+
 A modbus hub in `configuration.yaml` opens a link of its own instead. On a
 serial port or an RTU-over-TCP gateway its requests and the meters' would cross
 on the line, so adding a meter there is refused, and a meter whose port a YAML

@@ -18,6 +18,7 @@ from .fields import RoundedFloatField, measurement, with_word_order
 from .model import (
     LIVE_COMPONENTS,
     MESSAGE_SPACING,
+    REPLY_TIMEOUT,
     SelecMeter,
     SelecValidationError,
     SelecWriteError,
@@ -31,6 +32,7 @@ __all__ = [
     "EM4M",
     "LIVE_COMPONENTS",
     "MESSAGE_SPACING",
+    "REPLY_TIMEOUT",
     "MODELS",
     "Em2mEnergy",
     "Em2mLive",

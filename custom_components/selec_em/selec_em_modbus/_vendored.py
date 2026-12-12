@@ -1,3 +1,3 @@
 """The selec-em-modbus release this copy was taken from, written by scripts/vendor."""
 
-VERSION = "b504e55"
+VERSION = "4cd84ab"
