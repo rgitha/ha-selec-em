@@ -40,7 +40,7 @@ here: a library fix is a patch.
 2. Run `scripts/bump X.Y.Z`. It sets the manifest version and turns
    Unreleased into a dated section.
 3. Commit and push to `main`; wait for CI to pass.
-4. On GitHub, **Draft a new release**: tag `vX.Y.Z` on `main`, title `X.Y.Z`,
+4. On GitHub, **Draft a new release**: tag `vX.Y.Z` on `main`, title `vX.Y.Z` (the same as the tag),
    notes from the changelog section. Tick **Set as a pre-release** for a beta.
 5. Publish. The release workflow checks the tag against the manifest and the
    changelog, then attaches `selec_em.zip`, which HACS installs.
