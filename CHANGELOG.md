@@ -7,7 +7,7 @@ All notable changes to this integration. The format follows
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-09
+## [0.1.0] - 2026-12-13
 
 ### Added
 
