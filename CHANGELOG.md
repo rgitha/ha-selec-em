@@ -7,6 +7,8 @@ All notable changes to this integration. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
 ### Added
 
 - README sections on use cases, examples, known limitations,
