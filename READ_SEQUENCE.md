@@ -1,56 +1,58 @@
-# Test pattern action
+# Read sequence action
 
-`selec_em.test_pattern` runs a sequence of reads that you write, with the gaps
-you choose, on a meter's port, and returns every request with what came back.
-It is for debugging the line by hand; it was used to find the quiet time the
-meters need between requests. Normal operation never runs it.
+`selec_em.read_sequence` reads registers from meters on one port in a sequence
+you write, with the waits you choose, and returns each read's register values
+and what happened on the line. Use it for custom reads, for example a register
+the integration has no entity for or a set of meters read at chosen moments
+from a script, without a chain of separate actions; or to time the line by
+hand, which is how the meters' quiet time between requests was found.
 
 ## Running it
 
-**Developer Tools → Actions → Selec energy meters: Test pattern.**
+**Developer Tools → Actions → Selec energy meters: Read sequence.**
 
 | Field | |
 |---|---|
-| Meter | Any Selec meter's device. Its port is the one tested, and the unit ids and models of the Selec meters on that port are what `h`, `l` and `e` refer to. Can be left out when all the Selec meters are on one port. |
-| Pattern | The requests and gaps, as below |
+| Meter | Any Selec meter's device. Its port is the one read, and the unit ids and models of the Selec meters on that port are what `h`, `l` and `e` refer to. Can be left out when all the Selec meters are on one port. |
+| Sequence | The requests and gaps, as below |
 
-Press **Perform action**. It runs the pattern once and returns when the last
+Press **Perform action**. It runs the sequence once and returns when the last
 request is done; the response appears under the button. A script or
 automation can call it too, with `response_variable` to keep the response.
 
 ```yaml
-action: selec_em.test_pattern
+action: selec_em.read_sequence
 data:
-  pattern: "(3000-11h-200-10l){20}"
+  sequence: "(3000-11h-200-10l){20}"
   # meter: the device id of a meter on the port, when meters are on several
 ```
 
-In YAML mode, **Fill example data** fills in the pattern only, which is
+In YAML mode, **Fill example data** fills in the sequence only, which is
 enough when all the Selec meters are on one port.
 
 ## What it touches
 
 - **The port:** the chosen meter's port. Nothing on other ports is touched.
-- **The devices:** only the unit ids the pattern names. Shorthand reads (`h`,
+- **The devices:** only the unit ids the sequence names. Shorthand reads (`h`,
   `l`, `e`) need a Selec meter on that port with that unit id. Exact reads
   (`i`, `h` with registers) work for any unit id 1 to 247, including devices
   that are not Selec meters.
-- **Reads only.** A pattern cannot write to anything.
+- **Reads only.** A sequence cannot write to anything.
 - **Selec polling:** while it runs, every Selec meter on the port stops
   polling. Polls already under way finish first, and the run waits for them
-  (`PATTERN run N WAITING`). Polling resumes as soon as the run ends, and the
+  (`SEQUENCE run N WAITING`). Polling resumes as soon as the run ends, and the
   meters' entities keep their last values meanwhile.
 - **Gaps:** while it runs, the integration's own gap is 0 for the units the
-  pattern reads, so only the pattern's gaps apply. When it ends they are back
+  sequence reads, so only the sequence's gaps apply. When it ends they are back
   to 200 ms for an EM2M, 100 ms for the EM4M and 0 for other units.
 - **Timeout:** the port's reply timeout, 2 s unless another device on the port
   asked for longer.
 - **Other integrations on the port are not paused.** Their requests can fall
-  between the pattern's; they show in the log as bus lines without `PATTERN`.
+  between the sequence's; they show in the log as bus lines without `SEQUENCE`.
 - **One run at a time per port.** Starting another while one runs is refused.
 - **Debug logging** for the integration is on while it runs, and set back after.
 
-## Writing a pattern
+## Writing a sequence
 
 Steps are separated by `-`. Spaces are allowed. At most 1,000 characters and
 10,000 requests a run.
@@ -85,7 +87,7 @@ Waits:
 
 Examples:
 
-| Pattern | Tests |
+| Sequence | Tests |
 |---|---|
 | `(3000-11h-10l){20}` | The EM4M 5 ms after an EM2M's settings reply, 20 times, each from 3 s of quiet |
 | `(3000-11h-200-10l){20}` | The same with 200 ms between |
@@ -95,28 +97,60 @@ Examples:
 
 ## Reading the results
 
-The response:
+The response has a record per step, in order. A read gives its register
+values; a wait gives its length. Each record also has `line`, the same line
+the log gets, which tells what happened on the wire.
 
 ```yaml
 port: serial:/dev/ttyUSB0
-pattern: (3000-11h-10l){3}
+sequence: (3000-11h-10l){3}
 requests: 6
 ok: 5
 failed: 1
 results:
-  - "17:00:16.484 PATTERN run 3: ([3000]-11h-10l){1/3} | wait: 3000 ms"
-  - "17:00:19.487 PATTERN run 3: (3000-[11h]-10l){1/3} | unit 11 holding 13+1 | quiet: 3004 ms | sent: 0B 03 00 0D 00 01 15 63 | received: 7 B, 0B 03 02 00 00 20 45 | reply begin: 45 ms, end: 52 ms | ok"
-  - "17:00:19.540 PATTERN run 3: (3000-11h-[10l]){1/3} | unit 10 input 0+58 | quiet: 6 ms | sent: 0A 04 00 00 00 3A 71 62 | received: 121 B, 0A 04 74 … 5E 2F | reply begin: 88 ms, end: 214 ms | ok"
-  - "17:00:19.757 PATTERN run 3: ([3000]-11h-10l){2/3} | wait: 3000 ms"
-  - "17:00:22.812 PATTERN run 3: (3000-[11h]-10l){2/3} | unit 11 holding 13+1 | quiet: 3002 ms | sent: 0B 03 00 0D 00 01 15 63 | received: 7 B, 0B 03 02 00 00 20 45 | reply begin: 45 ms, end: 52 ms | ok"
-  - "17:00:22.866 PATTERN run 3: (3000-11h-[10l]){2/3} | unit 10 input 0+58 | quiet: 5 ms | sent: 0A 04 00 00 00 3A 71 62 | received: nothing | timed out after 2.0 s"
+  - time: "17:00:16.484"
+    step: ([3000]-11h-10l){1/3}
+    wait_ms: 3000
+    line: "17:00:16.484 SEQUENCE run 3: ([3000]-11h-10l){1/3} | wait: 3000 ms"
+  - time: "17:00:19.487"
+    step: (3000-[11h]-10l){1/3}
+    unit: 11
+    table: holding
+    address: 13
+    count: 1
+    ok: true
+    values: [0]
+    line: "17:00:19.487 SEQUENCE run 3: (3000-[11h]-10l){1/3} | unit 11 holding 13+1 | quiet: 3004 ms | sent: 0B 03 00 0D 00 01 15 63 | received: 7 B, 0B 03 02 00 00 20 45 | reply begin: 45 ms, end: 52 ms | ok"
+  - time: "17:00:19.540"
+    step: (3000-11h-[10l]){1/3}
+    unit: 10
+    table: input
+    address: 0
+    count: 58
+    ok: true
+    values: [17254, 13107, ...]
+    line: "17:00:19.540 SEQUENCE run 3: (3000-11h-[10l]){1/3} | unit 10 input 0+58 | quiet: 6 ms | sent: 0A 04 00 00 00 3A 71 62 | received: 121 B, 0A 04 74 … 5E 2F | reply begin: 88 ms, end: 214 ms | ok"
   - ...
+  - time: "17:00:22.866"
+    step: (3000-11h-[10l]){2/3}
+    unit: 10
+    table: input
+    address: 0
+    count: 58
+    ok: false
+    values: null
+    error: "read_input_registers(0, 58): Response timeout after 2.0 seconds"
+    line: "17:00:22.866 SEQUENCE run 3: (3000-11h-[10l]){2/3} | unit 10 input 0+58 | quiet: 5 ms | sent: 0A 04 00 00 00 3A 71 62 | received: nothing | timed out after 2.0 s"
 ```
 
-Each result line has:
+`values` are the raw 16-bit registers, in order from `address`. A meter's
+floats take two registers each, in the meter's word order (the EM2M's are
+word-swapped); a script decodes them as it needs.
+
+Each `line` has:
 
 - **When:** the time the request went out, or the wait began.
-- **Where it is in the pattern:** the pattern as you typed it, with the
+- **Where it is in the sequence:** the sequence as you typed it, with the
   request or wait in `[brackets]`. Each repeat around it shows its pass: `{2/3}` is
   the second of three.
 - **What was asked:** unit, table and registers.
@@ -140,14 +174,14 @@ On a link the bus log does not see (Modbus TCP), a line is only the step and
 `ok` or the error.
 
 The same lines go to the Home Assistant log (**Settings → System → Logs**, the
-full raw log), with these around them; search for `PATTERN`:
+full raw log), with these around them; search for `SEQUENCE`:
 
 | Line | Means |
 |---|---|
-| `PATTERN run N WAITING` | Polls already under way are finishing first |
-| `PATTERN run N START` | The run, its pattern and how many requests it has |
-| `PATTERN FAIL run N: …` | A request that got no good reply, with the error |
-| `PATTERN run N END: x ok, y failed` | The run is over and polling resumes |
+| `SEQUENCE run N WAITING` | Polls already under way are finishing first |
+| `SEQUENCE run N START` | The run, its sequence and how many requests it has |
+| `SEQUENCE FAIL run N: …` | A request that got no good reply, with the error |
+| `SEQUENCE run N END: x ok, y failed` | The run is over and polling resumes |
 
 Bytes that arrive with no request out are logged on a line of their own,
 named by the port.

@@ -1,11 +1,11 @@
-test_pattern:
+read_sequence:
   fields:
     meter:
       required: false
       selector:
         device:
           integration: selec_em
-    pattern:
+    sequence:
       required: true
       example: "(3000-11h-200-10l){20}"
       selector:

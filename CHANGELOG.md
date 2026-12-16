@@ -7,6 +7,16 @@ All notable changes to this integration. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The `selec_em.test_pattern` action is now `selec_em.read_sequence`, and its
+  `pattern` field is `sequence`: it is meant for custom reads as well as for
+  timing the line. Scripts that call it need the new names.
+- Each step in its response is now a record: a read gives its unit, table,
+  address, count, register `values` (or its `error`) and the log `line`; a
+  wait gives its length. Log lines start with `SEQUENCE` in place of
+  `PATTERN`.
+
 ## [0.1.0] - 2026-12-13
 
 ### Added

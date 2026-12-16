@@ -273,11 +273,12 @@ integration takes tmodbus's `tmodbus.raw_traffic` logger over for this, which
 covers every integration using tmodbus, and hands it back when debug logging is
 turned off. Traffic other than serial or RTU over TCP is passed on unchanged.
 
-### Test pattern
+### Read sequence
 
-The `selec_em.test_pattern` action runs a request pattern you write on a
-meter's port and returns every request with what came back, for debugging the
-line by hand. See [TEST_PATTERN.md](TEST_PATTERN.md).
+The `selec_em.read_sequence` action reads registers from meters on a port in a
+sequence you write, with the waits you choose, and returns each read's values
+and what happened on the line: for custom reads from a script, or for timing
+the line by hand. See [READ_SEQUENCE.md](READ_SEQUENCE.md).
 
 ## Versions
 

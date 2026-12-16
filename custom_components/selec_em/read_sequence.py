@@ -1,8 +1,8 @@
 """
-The selec_em.test_pattern action: run a request pattern on a meter's port.
+The selec_em.read_sequence action: run a request sequence on a meter's port.
 
-For debugging the line by hand. While a pattern runs, the Selec meters on the
-port do not poll and the pattern has the line to itself, with no gaps but the
+For debugging the line by hand. While a sequence runs, the Selec meters on the
+port do not poll and the sequence has the line to itself, with no gaps but the
 ones it names. Each request is logged, and the action returns the lot.
 
 Syntax, steps separated by ``-``:
@@ -13,7 +13,7 @@ Syntax, steps separated by ``-``:
 - ``( ... ){n}``: the group n times. Groups can nest.
 
 Two requests with no number between them go out back to back. Each request is
-shown as the pattern with that request in [brackets], and each repeat it is in
+shown as the sequence with that request in [brackets], and each repeat it is in
 with its pass, as in ``(10-[10l]){17/50}``.
 """
 
@@ -24,7 +24,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.modbus import async_get_unit
 from modbus_connection import ModbusError
@@ -73,18 +73,18 @@ _TOKEN = re.compile(
 _LOGGER = logging.getLogger(__name__)
 _BUS = logging.getLogger(BUS_LOGGER)
 
-# Ports a pattern runs on: their meters do not poll.
+# Ports a sequence runs on: their meters do not poll.
 RUNNING: set[str] = set()
 _RUNS: dict[str, int] = {}
 
 
-class PatternError(ValueError):
-    """A pattern that does not parse."""
+class SequenceError(ValueError):
+    """A sequence that does not parse."""
 
 
 @dataclass(frozen=True)
 class Read:
-    """One request, and where it is in the pattern's text."""
+    """One request, and where it is in the sequence's text."""
 
     unit: int
     table: str
@@ -106,7 +106,7 @@ class Read:
 
 @dataclass(frozen=True)
 class Wait:
-    """A wait, and where it is in the pattern's text."""
+    """A wait, and where it is in the sequence's text."""
 
     seconds: float
     token: str
@@ -115,7 +115,7 @@ class Wait:
 
 @dataclass
 class _Group:
-    """A ( ... ){n} group, or the whole pattern."""
+    """A ( ... ){n} group, or the whole sequence."""
 
     times: int = 1
     # Where n is in the text, to show the pass in its place.
@@ -125,7 +125,7 @@ class _Group:
 
 @dataclass(frozen=True)
 class Step:
-    """A request or a wait, and the pattern with it in brackets."""
+    """A request or a wait, and the sequence with it in brackets."""
 
     item: Read | Wait
     where: str
@@ -142,26 +142,26 @@ def _read(match: re.Match[str], models: Mapping[int, str]) -> Read:
         token, span = match["short"], match.span("short")
         if unit not in models:
             msg = f"{token}: unit {unit} is not a Selec meter on this port"
-            raise PatternError(msg)
+            raise SequenceError(msg)
         table, address, count = SHORTHAND[models[unit]][kind]
     if not 1 <= unit <= 247:  # noqa: PLR2004
         msg = f"{token}: unit {unit} is not 1 to 247"
-        raise PatternError(msg)
+        raise SequenceError(msg)
     if not 1 <= count <= 125:  # noqa: PLR2004
         msg = f"{token}: {count} registers is not 1 to 125"
-        raise PatternError(msg)
+        raise SequenceError(msg)
     return Read(unit, table, address, count, token, span)
 
 
 def _tree(text: str, models: Mapping[int, str]) -> _Group:
-    """Read the pattern into nested groups."""
+    """Read the sequence into nested groups."""
     stack = [_Group()]
     position = 0
     while position < len(text):
         match = _TOKEN.match(text, position)
         if match is None or match.end() == position:
             msg = f"cannot read {text[position : position + 12]!r}"
-            raise PatternError(msg)
+            raise SequenceError(msg)
         position = match.end()
         if match["open"]:
             group = _Group()
@@ -170,7 +170,7 @@ def _tree(text: str, models: Mapping[int, str]) -> _Group:
         elif match["close"]:
             if len(stack) == 1:
                 msg = "a ) with no ( before it"
-                raise PatternError(msg)
+                raise SequenceError(msg)
             group = stack.pop()
             if match["times"]:
                 group.times = int(match["times"])
@@ -183,7 +183,7 @@ def _tree(text: str, models: Mapping[int, str]) -> _Group:
             stack[-1].items.append(_read(match, models))
     if len(stack) != 1:
         msg = "a ( with no ) after it"
-        raise PatternError(msg)
+        raise SequenceError(msg)
     return stack[0]
 
 
@@ -209,7 +209,7 @@ def _walk(
 
 
 def _show(text: str, item: Read | Wait, passes: tuple[tuple[_Group, int], ...]) -> str:
-    """Show the pattern with the step in brackets and each repeat's pass."""
+    """Show the sequence with the step in brackets and each repeat's pass."""
     edits = [(item.span[0], item.span[1], f"[{item.token}]")]
     for group, number in passes:
         assert group.times_span is not None  # noqa: S101
@@ -220,15 +220,15 @@ def _show(text: str, item: Read | Wait, passes: tuple[tuple[_Group, int], ...]) 
 
 
 def parse(text: str, models: Mapping[int, str]) -> list[Step]:
-    """Turn a pattern into its requests and waits, in order."""
+    """Turn a sequence into its requests and waits, in order."""
     tree = _tree(text, models)
     if _count(tree) > MAX_STEPS:
         msg = f"more than {MAX_STEPS} requests"
-        raise PatternError(msg)
+        raise SequenceError(msg)
     items = list(_walk(tree, ()))
     if not any(isinstance(item, Read) for item, _ in items):
         msg = "no request in it"
-        raise PatternError(msg)
+        raise SequenceError(msg)
     # Two requests with no number between them go out back to back.
     return [Step(item, _show(text, item, passes)) for item, passes in items]
 
@@ -245,17 +245,17 @@ def bus_models(hass: HomeAssistant, entry: ConfigEntry) -> dict[int, str]:
 
 async def async_run(hass: HomeAssistant, entry: ConfigEntry, text: str) -> dict:
     """
-    Run a pattern once on the port of entry's meter and report each request.
+    Run a sequence once on the port of entry's meter and report each request.
 
-    Raises ``PatternError`` for a pattern that does not parse, or while
-    another pattern runs on the same port.
+    Raises ``SequenceError`` for a sequence that does not parse, or while
+    another sequence runs on the same port.
     """
     port = bus_id(entry.data)
     models = bus_models(hass, entry)
     steps = parse(text, models)
     if port in RUNNING:
-        msg = f"a test pattern is already running on {port}"
-        raise PatternError(msg)
+        msg = f"a read sequence is already running on {port}"
+        raise SequenceError(msg)
     RUNNING.add(port)
     run = _RUNS[port] = _RUNS.get(port, 0) + 1
     paused = _pause_polling(hass, port)
@@ -263,14 +263,14 @@ async def async_run(hass: HomeAssistant, entry: ConfigEntry, text: str) -> dict:
     level = own.level
     spaced: set[int] = set()
     params = create_modbus_params(entry.data)
-    results: list[str] = []
+    results: list[dict[str, Any]] = []
     failed = 0
     requests = sum(isinstance(step.item, Read) for step in steps)
     try:
         # Polls already under way finish first, so none goes out in between.
         if busy := [c for c in paused if not c.idle.is_set()]:
             _LOGGER.warning(
-                "PATTERN run %d WAITING for %d polls to finish: %s",
+                "SEQUENCE run %d WAITING for %d polls to finish: %s",
                 run,
                 len(busy),
                 ", ".join(c.name for c in busy),
@@ -279,7 +279,7 @@ async def async_run(hass: HomeAssistant, entry: ConfigEntry, text: str) -> dict:
         own.setLevel(logging.DEBUG)
         BUS_LOG.start()
         _LOGGER.warning(
-            'PATTERN run %d START "%s" (%d requests) on %s; Selec meters on the '
+            'SEQUENCE run %d START "%s" (%d requests) on %s; Selec meters on the '
             "port do not poll until it ends",
             run,
             text,
@@ -287,22 +287,29 @@ async def async_run(hass: HomeAssistant, entry: ConfigEntry, text: str) -> dict:
             port,
         )
         for step in steps:
-            tag = f"PATTERN run {run}: {step.where}"
+            tag = f"SEQUENCE run {run}: {step.where}"
             stamp = _clock(time.time())
             item = step.item
             if isinstance(item, Wait):
                 line = f"{tag} | wait: {item.token} ms"
                 _BUS.debug("%s", line)
-                results.append(f"{stamp} {line}")
+                results.append(
+                    {
+                        "time": stamp,
+                        "step": step.where,
+                        "wait_ms": int(item.token),
+                        "line": f"{stamp} {line}",
+                    }
+                )
                 await asyncio.sleep(item.seconds)
                 continue
             fresh = item.unit not in spaced
             spaced.add(item.unit)
-            line, ok = await _async_request(hass, entry, item, tag, fresh=fresh)
-            results.append(f"{stamp} {line}")
-            failed += not ok
+            result = await _async_request(hass, entry, step, tag, stamp, fresh=fresh)
+            failed += not result["ok"]
+            results.append(result)
         _LOGGER.warning(
-            "PATTERN run %d END: %d ok, %d failed", run, requests - failed, failed
+            "SEQUENCE run %d END: %d ok, %d failed", run, requests - failed, failed
         )
     finally:
         BUS_LOG.tag = None
@@ -317,7 +324,7 @@ async def async_run(hass: HomeAssistant, entry: ConfigEntry, text: str) -> dict:
         RUNNING.discard(port)
     return {
         "port": port,
-        "pattern": text,
+        "sequence": text,
         "requests": requests,
         "ok": requests - failed,
         "failed": failed,
@@ -325,31 +332,51 @@ async def async_run(hass: HomeAssistant, entry: ConfigEntry, text: str) -> dict:
     }
 
 
-async def _async_request(
-    hass: HomeAssistant, entry: ConfigEntry, read: Read, tag: str, *, fresh: bool
-) -> tuple[str, bool]:
-    """Send one request; return its line and whether it worked."""
+async def _async_request(  # noqa: PLR0913
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    step: Step,
+    tag: str,
+    stamp: str,
+    *,
+    fresh: bool,
+) -> dict[str, Any]:
+    """Send one request; report the registers read, or the error, and its line."""
+    read = step.item
+    assert isinstance(read, Read)  # noqa: S101
     unit = async_get_unit(hass, entry, create_modbus_params(entry.data), read.unit)
     if fresh:
-        # Only the pattern's own waits apply while it runs.
+        # Only the sequence's own waits apply while it runs.
         unit.set_message_spacing(0)
     call = (
         unit.read_holding_registers
         if read.table == "holding"
         else unit.read_input_registers
     )
+    result: dict[str, Any] = {
+        "time": stamp,
+        "step": step.where,
+        "unit": read.unit,
+        "table": read.table,
+        "address": read.address,
+        "count": read.count,
+        "ok": True,
+        "values": None,
+    }
     BUS_LOG.tag = (read.frame_start, tag)
-    outcome, ok = "ok", True
     try:
-        await call(read.address, read.count)
+        result["values"] = list(await call(read.address, read.count))
     except ModbusError as err:
         BUS_LOG.tag = None
         BUS_LOG.flush_older(1.0)
-        outcome, ok = str(err), False
-        _LOGGER.warning("PATTERN FAIL %s: %s", tag[len("PATTERN ") :], err)
+        result["ok"] = False
+        result["error"] = str(err)
+        _LOGGER.warning("SEQUENCE FAIL %s: %s", tag[len("SEQUENCE ") :], err)
     finally:
         BUS_LOG.tag = None
-    return BUS_LOG.tagged.pop(tag, f"{tag} | {outcome}"), ok
+    line = BUS_LOG.tagged.pop(tag, f"{tag} | {result.get('error', 'ok')}")
+    result["line"] = f"{stamp} {line}"
+    return result
 
 
 def _pause_polling(hass: HomeAssistant, port: str) -> list[SelecCoordinator]:

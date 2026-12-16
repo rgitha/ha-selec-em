@@ -549,24 +549,24 @@
     "no_such_meter": {
       "message": "That device is not a loaded Selec meter."
     },
-    "bad_pattern": {
-      "message": "Test pattern: {error}"
+    "bad_sequence": {
+      "message": "Read sequence: {error}"
     },
     "choose_meter": {
-      "message": "The Selec meters are on more than one port: choose a meter on the port to test."
+      "message": "The Selec meters are on more than one port: choose a meter on the port to read."
     }
   },
   "services": {
-    "test_pattern": {
-      "name": "Test pattern",
-      "description": "Run a request pattern once on a meter's port and return each request with what came back. For debugging the line: the Selec meters on that port do not poll while it runs. See TEST_PATTERN.md.",
+    "read_sequence": {
+      "name": "Read sequence",
+      "description": "Read registers from meters on a port in a sequence you write, with the waits you choose, and return each read's register values. The Selec meters on that port pause their own polling while it runs. See READ_SEQUENCE.md.",
       "fields": {
         "meter": {
           "name": "Meter",
-          "description": "A Selec meter on the port to test; its port's meters are what h, l and e refer to. Can be left out when all the Selec meters are on one port."
+          "description": "A Selec meter on the port to read; its port's meters are what h, l and e refer to. Can be left out when all the Selec meters are on one port."
         },
-        "pattern": {
-          "name": "Pattern",
+        "sequence": {
+          "name": "Sequence",
           "description": "Steps separated by -: 11h, 10l, 10e for a unit's settings, live or energy read; 10i0+58 or 11h13+1 for exact reads; a number for a wait in ms; a group in round brackets followed by a count in curly brackets repeats it."
         }
       }

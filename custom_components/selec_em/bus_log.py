@@ -247,7 +247,7 @@ class _Stream:
         if late:
             logged[len(exchange.head()) - 1] += f" at {clock(exchange.sent)}"
         if exchange.tag:
-            # A test pattern names the request in place of the port, and takes
+            # A read sequence names the request in place of the port, and takes
             # the line back for its own report, which is timed already.
             BUS_LOG.tagged[exchange.tag] = f"{exchange.tag} | {' | '.join(parts)}"
             _LOGGER.debug("%s | %s", exchange.tag, " | ".join(logged))
@@ -324,7 +324,7 @@ class _BusLog:
 
     def __init__(self) -> None:
         self.handler: BusLogHandler | None = None
-        # For the test pattern action: a request's first bytes and the name to
+        # For the read sequence action: a request's first bytes and the name to
         # log it under, set just before it and taken by the request that
         # matches; and the lines logged under such names.
         self.tag: tuple[bytes, str] | None = None

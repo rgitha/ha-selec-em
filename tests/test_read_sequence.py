@@ -1,4 +1,4 @@
-"""Tests for the test pattern action."""
+"""Tests for the read sequence action."""
 
 from __future__ import annotations
 
@@ -12,10 +12,10 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from modbus_connection import ModbusTimeoutError
 
-from custom_components.selec_em import line_test
+from custom_components.selec_em import read_sequence
 from custom_components.selec_em.bus_log import BUS_LOG, BUS_LOGGER
 from custom_components.selec_em.const import DOMAIN, MODEL_EM2M, MODEL_EM4M
-from custom_components.selec_em.line_test import PatternError, parse
+from custom_components.selec_em.read_sequence import SequenceError, parse
 
 from .test_bus_log import _protocol, _read, bus_log  # noqa: F401
 
@@ -42,9 +42,9 @@ def test_parse_example() -> None:
         "11h",
         "100",
     ]
-    assert steps[0].item == line_test.Read(11, "holding", 13, 1, "11h")
-    assert steps[1].item == line_test.Wait(0.01, "10")
-    assert steps[2].item == line_test.Read(10, "input", 0, 58, "10l")
+    assert steps[0].item == read_sequence.Read(11, "holding", 13, 1, "11h")
+    assert steps[1].item == read_sequence.Wait(0.01, "10")
+    assert steps[2].item == read_sequence.Read(10, "input", 0, 58, "10l")
     assert steps[2].where == (
         "11h-10-[10l]-1000-11h-100-10l-1000-11h-1000-10l-1000-11h-(10-10l){50}"
     )
@@ -71,8 +71,8 @@ def test_parse_details() -> None:
         "10h",
         "20000",
     ]
-    assert steps[1].item == line_test.Read(10, "input", 710, 1, "10i710+1")
-    assert steps[8].item == line_test.Read(10, "holding", 4, 12, "10h")
+    assert steps[1].item == read_sequence.Read(10, "input", 710, 1, "10i710+1")
+    assert steps[8].item == read_sequence.Read(10, "holding", 4, 12, "10h")
     assert steps[0].where == "[500]-10i710+1-((11e){2}-5){2}-10h-20000"
     assert steps[3].where == "500-10i710+1-(([11e]){2/2}-5){1/2}-10h-20000"
     assert steps[7].where == "500-10i710+1-((11e){2}-[5]){2/2}-10h-20000"
@@ -92,15 +92,15 @@ def test_parse_details() -> None:
     ],
 )
 def test_parse_errors(text: str, error: str) -> None:
-    """A pattern that does not parse says why."""
-    with pytest.raises(PatternError, match=re.escape(error)):
+    """A sequence that does not parse says why."""
+    with pytest.raises(SequenceError, match=re.escape(error)):
         parse(text, MODELS)
 
 
 @pytest.mark.usefixtures("bus_log")
 async def test_bus_line_names_the_step(caplog: pytest.LogCaptureFixture) -> None:
     """A request sent with a tag is logged under it, in place of the port."""
-    BUS_LOG.tag = (bytes.fromhex("0A 04 02 C6 00 01"), "PATTERN cycle 1: [10l]-100")
+    BUS_LOG.tag = (bytes.fromhex("0A 04 02 C6 00 01"), "SEQUENCE cycle 1: [10l]-100")
     protocol = _protocol(timeout=0.05)
     with pytest.raises(TimeoutError):
         await _read(protocol)
@@ -110,19 +110,19 @@ async def test_bus_line_names_the_step(caplog: pytest.LogCaptureFixture) -> None
         for r in caplog.records
         if r.name == BUS_LOGGER and "unit" in r.getMessage()
     ]
-    assert line.startswith("PATTERN cycle 1: [10l]-100 | unit 10 input 710+1 | ")
+    assert line.startswith("SEQUENCE cycle 1: [10l]-100 | unit 10 input 710+1 | ")
     assert BUS_LOG.tag is None
     # The action takes the line back for its report.
     # A late line says when its request went out; the report is timed already.
     assert " at " in line
-    tagged = BUS_LOG.tagged.pop("PATTERN cycle 1: [10l]-100")
+    tagged = BUS_LOG.tagged.pop("SEQUENCE cycle 1: [10l]-100")
     assert tagged == re.sub(r" at \d\d:\d\d:\d\d\.\d{3}", "", line)
 
 
 @pytest.mark.usefixtures("bus_log")
 async def test_bus_tag_only_on_its_request(caplog: pytest.LogCaptureFixture) -> None:
     """A tag waits for the request it names; another request keeps the port."""
-    BUS_LOG.tag = (bytes.fromhex("0B 03 00 0D 00 01"), "PATTERN run 1: [11h]")
+    BUS_LOG.tag = (bytes.fromhex("0B 03 00 0D 00 01"), "SEQUENCE run 1: [11h]")
     protocol = _protocol(timeout=0.05)
     with pytest.raises(TimeoutError):
         await _read(protocol)
@@ -146,21 +146,21 @@ def test_frame_start() -> None:
 @pytest.fixture(autouse=True)
 def fresh_runs() -> None:
     """Start each test's run numbers from 1."""
-    line_test._RUNS.clear()  # noqa: SLF001
+    read_sequence._RUNS.clear()  # noqa: SLF001
 
 
 def _patched(mock_connection: MockModbusConnection):  # noqa: ANN202
     return patch.object(
-        line_test,
+        read_sequence,
         "async_get_unit",
         side_effect=lambda hass, entry, params, unit: mock_connection.for_unit(unit),
     )
 
 
 async def _run(
-    hass: HomeAssistant, entry: MockConfigEntry | None, pattern: str
+    hass: HomeAssistant, entry: MockConfigEntry | None, sequence: str
 ) -> dict:
-    data = {"pattern": pattern}
+    data = {"sequence": sequence}
     if entry is not None:
         device = dr.async_get(hass).async_get_device_by_identifier(
             (DOMAIN, entry.entry_id), entry.entry_id
@@ -168,18 +168,18 @@ async def _run(
         assert device is not None
         data["meter"] = device.id
     return await hass.services.async_call(
-        DOMAIN, "test_pattern", data, blocking=True, return_response=True
+        DOMAIN, "read_sequence", data, blocking=True, return_response=True
     )
 
 
 @pytest.mark.usefixtures("mock_get_unit")
-async def test_action_runs_a_pattern(
+async def test_action_runs_a_sequence(
     hass: HomeAssistant,
     em4m_entry: MockConfigEntry,
     mock_connection: MockModbusConnection,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """The action runs the pattern once, pauses polling and reports each request."""
+    """The action runs the sequence once, pauses polling and reports each request."""
     em4m_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(em4m_entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -187,39 +187,57 @@ async def test_action_runs_a_pattern(
     interval = energy.update_interval
     paused: list[object] = []
 
-    original = line_test._async_request  # noqa: SLF001
+    original = read_sequence._async_request  # noqa: SLF001
 
     async def step(*args: object, **kwargs: object) -> tuple[str, bool]:
         paused.append(energy.update_interval)
         return await original(*args, **kwargs)
 
-    with _patched(mock_connection), patch.object(line_test, "_async_request", step):
+    with _patched(mock_connection), patch.object(read_sequence, "_async_request", step):
         response = await _run(hass, em4m_entry, "10l-10-(10h){2}")
 
     assert response["requests"] == 3
     assert response["ok"] == 3
     assert response["failed"] == 0
-    results = [line.split(" ", 1) for line in response["results"]]
-    assert all(re.fullmatch(r"\d\d:\d\d:\d\d\.\d{3}", stamp) for stamp, _ in results)
-    assert [line for _, line in results] == [
-        "PATTERN run 1: [10l]-10-(10h){2} | ok",
-        "PATTERN run 1: 10l-[10]-(10h){2} | wait: 10 ms",
-        "PATTERN run 1: 10l-10-([10h]){1/2} | ok",
-        "PATTERN run 1: 10l-10-([10h]){2/2} | ok",
+    results = response["results"]
+    assert all(re.fullmatch(r"\d\d:\d\d:\d\d\.\d{3}", r["time"]) for r in results)
+    assert [r["line"].split(" ", 1)[1] for r in results] == [
+        "SEQUENCE run 1: [10l]-10-(10h){2} | ok",
+        "SEQUENCE run 1: 10l-[10]-(10h){2} | wait: 10 ms",
+        "SEQUENCE run 1: 10l-10-([10h]){1/2} | ok",
+        "SEQUENCE run 1: 10l-10-([10h]){2/2} | ok",
     ]
+    live, wait, settings = results[0], results[1], results[2]
+    assert live["step"] == "[10l]-10-(10h){2}"
+    assert (live["unit"], live["table"], live["address"], live["count"]) == (
+        10,
+        "input",
+        0,
+        58,
+    )
+    assert live["ok"] is True
+    assert len(live["values"]) == 58
+    assert wait == {
+        "time": wait["time"],
+        "step": "10l-[10]-(10h){2}",
+        "wait_ms": 10,
+        "line": wait["line"],
+    }
+    # Settings block 4+12: wiring (40004) first, as the meter holds it.
+    assert settings["values"][0] == mock_connection.for_unit(10).holding[4]
     assert paused == [None, None, None]  # no polling while it ran
     assert energy.update_interval == interval  # and back after
     assert mock_connection.for_unit(10).message_spacing == 0.1
-    assert 'PATTERN run 1 START "10l-10-(10h){2}" (3 requests)' in caplog.text
-    assert "PATTERN run 1 END: 3 ok, 0 failed" in caplog.text
-    assert not line_test.RUNNING
+    assert 'SEQUENCE run 1 START "10l-10-(10h){2}" (3 requests)' in caplog.text
+    assert "SEQUENCE run 1 END: 3 ok, 0 failed" in caplog.text
+    assert not read_sequence.RUNNING
 
 
 @pytest.mark.usefixtures("mock_get_unit")
-async def test_action_refuses_a_bad_pattern(
+async def test_action_refuses_a_bad_sequence(
     hass: HomeAssistant, em4m_entry: MockConfigEntry
 ) -> None:
-    """A pattern that does not parse is refused with the reason."""
+    """A sequence that does not parse is refused with the reason."""
     em4m_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(em4m_entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -229,8 +247,8 @@ async def test_action_refuses_a_bad_pattern(
     with pytest.raises(ServiceValidationError, match="not a loaded Selec meter"):
         await hass.services.async_call(
             DOMAIN,
-            "test_pattern",
-            {"meter": "nope", "pattern": "10l"},
+            "read_sequence",
+            {"meter": "nope", "sequence": "10l"},
             blocking=True,
             return_response=True,
         )
@@ -271,8 +289,11 @@ async def test_action_reports_a_failure(
         response = await _run(hass, em4m_entry, "10l")
 
     assert response["failed"] == 1
-    assert response["results"][0].split(" ", 1)[1].startswith("PATTERN run 1: [10l] | ")
-    assert "timeout" in response["results"][0]
+    (result,) = response["results"]
+    assert result["ok"] is False
+    assert result["values"] is None
+    assert "timeout" in result["error"]
+    assert result["line"].split(" ", 1)[1].startswith("SEQUENCE run 1: [10l] | ")
 
 
 @pytest.mark.usefixtures("mock_get_unit")
@@ -282,7 +303,7 @@ async def test_action_waits_for_polls_under_way(
     mock_connection: MockModbusConnection,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A poll already under way finishes before the pattern's first request."""
+    """A poll already under way finishes before the sequence's first request."""
     em4m_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(em4m_entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -292,8 +313,8 @@ async def test_action_waits_for_polls_under_way(
     with _patched(mock_connection):
         task = hass.async_create_task(_run(hass, em4m_entry, "10l"))
         await asyncio.sleep(0.05)
-        assert "PATTERN run 1 WAITING for 1 polls to finish" in caplog.text
-        assert "PATTERN run 1 START" not in caplog.text
+        assert "SEQUENCE run 1 WAITING for 1 polls to finish" in caplog.text
+        assert "SEQUENCE run 1 START" not in caplog.text
         with pytest.raises(ServiceValidationError, match="already running"):
             await _run(hass, em4m_entry, "10l")
         live.idle.set()

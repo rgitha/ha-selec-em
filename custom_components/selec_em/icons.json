@@ -60,7 +60,7 @@
     }
   },
   "services": {
-    "test_pattern": {
+    "read_sequence": {
       "service": "mdi:sine-wave"
     }
   }

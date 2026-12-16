@@ -12,20 +12,20 @@ from homeassistant.helpers import device_registry as dr
 
 from .const import DOMAIN
 from .helpers import bus_id
-from .line_test import PatternError, async_run
+from .read_sequence import SequenceError, async_run
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
-SERVICE_TEST_PATTERN = "test_pattern"
+SERVICE_READ_SEQUENCE = "read_sequence"
 ATTR_METER = "meter"
-ATTR_PATTERN = "pattern"
+ATTR_SEQUENCE = "sequence"
 
-TEST_PATTERN_SCHEMA = vol.Schema(
+READ_SEQUENCE_SCHEMA = vol.Schema(
     {
         vol.Optional(ATTR_METER): cv.string,
-        vol.Required(ATTR_PATTERN): vol.All(cv.string, vol.Length(min=1, max=1000)),
+        vol.Required(ATTR_SEQUENCE): vol.All(cv.string, vol.Length(min=1, max=1000)),
     }
 )
 
@@ -53,21 +53,21 @@ def _meter_entry(hass: HomeAssistant, device_id: str | None) -> ConfigEntry:
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the integration's actions."""
 
-    async def test_pattern(call: ServiceCall) -> ServiceResponse:
+    async def read_sequence(call: ServiceCall) -> ServiceResponse:
         entry = _meter_entry(hass, call.data.get(ATTR_METER))
         try:
-            return await async_run(hass, entry, call.data[ATTR_PATTERN].strip())
-        except PatternError as err:
+            return await async_run(hass, entry, call.data[ATTR_SEQUENCE].strip())
+        except SequenceError as err:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
-                translation_key="bad_pattern",
+                translation_key="bad_sequence",
                 translation_placeholders={"error": str(err)},
             ) from err
 
     hass.services.async_register(
         DOMAIN,
-        SERVICE_TEST_PATTERN,
-        test_pattern,
-        schema=TEST_PATTERN_SCHEMA,
+        SERVICE_READ_SEQUENCE,
+        read_sequence,
+        schema=READ_SEQUENCE_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )

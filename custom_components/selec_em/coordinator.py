@@ -56,7 +56,7 @@ class SelecCoordinator(DataUpdateCoordinator[UpdateReport]):
         self.group = group
         self._poll = poll
         self._failing: set[str] = set()
-        # For the test pattern action: polling can be paused, and idle is
+        # For the read sequence action: polling can be paused, and idle is
         # clear while a poll is under way.
         self._paused_interval: timedelta | None = None
         self.idle = asyncio.Event()
@@ -82,7 +82,7 @@ class SelecCoordinator(DataUpdateCoordinator[UpdateReport]):
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key="modbus_error",
-                translation_placeholders={"error": "paused for a test pattern"},
+                translation_placeholders={"error": "paused for a read sequence"},
             )
         self.idle.clear()
         try:
