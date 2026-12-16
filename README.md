@@ -2,7 +2,7 @@
 
 A custom integration for Selec Modbus energy meters, set up from the UI. It
 uses Home Assistant's shared Modbus connections, so any number of meters on
-any number of buses can be added, and meters on one bus share one connection.
+any number of buses can be added. All meters on one bus share one connection.
 
 | Model | Description |
 |---|---|
@@ -14,7 +14,7 @@ Requires Home Assistant 2026.12 or later.
 ## Use cases
 
 - **Grid and generator (DG) energy, apart.** An EM4M on a dual source supply
-  tells grid from DG by its DG sensing input, so the Energy dashboard can show
+  tells grid from DG (Diesel Generator) by its DG sensing input, so the Energy dashboard can show
   grid use and generator use as separate sources, with DG power and a DG
   running sensor alongside.
 - **Sub-metering.** EM2Ms on individual circuits, floors or tenants, each with
@@ -73,15 +73,13 @@ right after an EM2M's reply other meters now and then miss one too; with
 200 ms that dropped to about one request in 80 in testing. Other devices on
 the port are not slowed by it, except right after an EM2M.
 
-The meters also ask for a 2 s reply timeout in place of the 10 s default, so
-a request that goes unanswered holds the port for 2 s. If another device on
-the port asks for longer, the port keeps that. The 2 s applies from when the
-link opens, normally at Home Assistant's start.
+The meters also ask for a 2 s reply timeout so a request that goes unanswered 
+holds the port for 2 s. If another device on the port asks for longer, the port 
+keeps that.
 
 A modbus hub in `configuration.yaml` opens a link of its own instead. On a
 serial port or an RTU-over-TCP gateway its requests and the meters' would cross
-on the line, so adding a meter there is refused, and a meter whose port a YAML
-hub takes later gets a repair issue. Remove the hub from YAML, move its devices
+on the line, so adding a meter there is refused. Remove the hub from YAML, move its devices
 to another port, or use a gateway in Modbus TCP mode, which queues its clients
 and can serve both.
 
@@ -97,27 +95,17 @@ Each meter is read in two groups, each on its own interval:
 Change them under **Configure** on the meter's entry. The change applies at
 once, without a restart.
 
-Keeping energy at a minute or more keeps the recorder from storing a new energy
-row every few seconds, and halves the bus time each meter takes.
-
-> Home Assistant's guidelines ask integrations to fix their polling interval
-> and leave changes to automations. This integration makes the intervals options
-> on purpose: the right interval depends on how busy a bus is and how much
-> history a user wants to keep.
+The polling intervals are fixed as above by the integration to ensure a practical 
+and feasible value is chosen. The actual values depend on individual site conditions - 
+how busy a bus is and what resolution of history is needed.
 
 ### At startup
 
 Each meter's entities are created as soon as Home Assistant loads it, without
-waiting for the meter: its first live and energy polls then run in the
+waiting for the meter - its first live and energy polls then run in the
 background, and its entities show unavailable until they land, usually within
-a second or two. A meter that does not answer still loads; its entities stay
-unavailable and come back on the first poll it answers. The EM4M's serial
-number is put on its device page with its first answer.
-
-> Home Assistant's guidelines ask an integration to check that its device
-> answers before it finishes loading. This one does not, on purpose: many
-> meters share one serial line, and a check of every meter at each start would
-> hold Home Assistant's startup behind all of them.
+a second or two. This avoids delaying HA startup when there are a lot of meters 
+on the bus.
 
 ## Billing cycle
 
@@ -147,13 +135,12 @@ cycle; DG energy is left out.
 ## Changing the connection
 
 **Reconfigure** in the meter entry's ⋮ menu changes the port, line settings,
-gateway or unit ID. The meter's entities and their history stay.
+gateway or unit ID. The meter's entities and their history are retained.
 
 ### Changing the baud rate, parity or stop bits
 
-The meters keep their line settings themselves, and Selec has them set on each
-meter's front panel (setup menu, default password 1000). This integration does
-not write them.
+The modbus line settings are to be set from the meter front panel
+(setup menu, default password 1000). This integration does not set them.
 
 1. Change the setting on the front panel of every meter on the port.
 2. **Reconfigure** any one Selec meter on that port with the new settings. A
@@ -182,7 +169,7 @@ Shown by default:
 - Power factor average, Frequency
 - Grid energy
 - Maximum demand
-- **DG running**, **Grid power**, **DG power**, DG energy
+- DG running, Grid power, DG power, DG energy
 
 Hidden (disabled by default, enable as needed): voltage and current averages,
 L-L voltages, reactive and apparent power, grid and DG reactive and apparent
@@ -192,9 +179,7 @@ and export energy.
 The meter splits energy by its DG sensing input itself: **Grid energy** (the
 sheet's "mains" registers) counts while the DG is off and **DG energy** while
 it runs. Power comes as one set of readings, so **Grid power** and **DG power**
-split the total power by the DG state: all of it is grid power while the DG is
-off, and DG power while it runs. This replaces a template sensor doing the
-same.
+split the total power by the DG state inside the integration.
 
 The DG entities are always created. With **Dual source** off the meter
 ignores its DG sensing input, so DG running stays off and DG power and DG
@@ -248,7 +233,7 @@ It is taken as a wrap when the reading before was within what the meter can
 measure in that time of 99999.99 and the new one is as close to 0; otherwise
 as a reset.
 
-The meters' rollover counters are not used: the datasheets leave unclear what
+The meters' rollover counters are not used as the datasheets leave unclear what
 they count and whether a reset clears them.
 
 ## Byte order
@@ -288,7 +273,7 @@ integration takes tmodbus's `tmodbus.raw_traffic` logger over for this, which
 covers every integration using tmodbus, and hands it back when debug logging is
 turned off. Traffic other than serial or RTU over TCP is passed on unchanged.
 
-### Read sequence
+### Read sequence HA action
 
 The `selec_em.read_sequence` action reads registers from meters on a port in a
 sequence you write, with the waits you choose, and returns each read's values
@@ -346,21 +331,19 @@ sequence:
 - **Line timing.** An EM2M misses a request that comes within about 30 ms of
   its own reply, and right after an EM2M's reply other meters now and then
   miss one too. The integration keeps 200 ms of quiet around EM2M requests,
-  which leaves about one missed request in 80 at fast polling; each costs a
-  2 s timeout and that poll's readings. Slower EM2M polling makes it rarer.
+  which leaves about one missed request in 80 at fast polling. Slower EM2M
+  polling makes it rarer.
 - **No discovery.** Modbus meters cannot be found on the line: the port, unit
   id and line settings are entered by hand.
 - **Line settings live on the meter.** Baud rate, parity and stop bits are set
   on the meter's front panel; Home Assistant only follows them.
-- **Settings covered.** Wiring, input terminals, dual source and backlight off
-  can be changed here; demand interval, pulse output, byte order and factory
-  reset cannot.
+- **Settings covered.** demand interval, pulse output, byte order and factory
+  reset are not exposed.
 - **One link per port.** A modbus hub in `configuration.yaml` cannot share a
   serial port or transparent gateway with these meters.
-- **Read sequence.** It reads only, pauses the Selec meters' polling on the
+- **Read sequence HA action.** It pauses the Selec meters' polling on the
   port while it runs, and returns raw registers for a script to decode.
-- **Register map.** Taken from Selec's datasheets and tested on one
-  installation of an EM4M and three EM2Ms.
+
 
 ## Troubleshooting
 
@@ -420,5 +403,4 @@ configuration in `config/`.
 
 Apache License 2.0; see [LICENSE](LICENSE). The bundled selec-em-modbus library in
 `custom_components/selec_em/selec_em_modbus/` is under the GNU LGPL v3.0 or later,
-with its licence texts in that folder. Parts of the repository scaffolding come
-from integration_blueprint under the MIT License. See [NOTICE](NOTICE).
+with its licence texts in that folder.
