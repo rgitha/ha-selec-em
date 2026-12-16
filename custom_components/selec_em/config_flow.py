@@ -100,7 +100,7 @@ def _select(
 
 def _int_select(
     values: tuple[int, ...], translation_key: str | None = None
-) -> probatio.All:
+) -> probatio.All[int]:
     """Build a dropdown of integers, handed back as ``int``."""
     return probatio.All(_select(values, translation_key), probatio.Coerce(int))
 
@@ -111,7 +111,7 @@ UNIT_ID_SELECTOR = probatio.All(
 )
 
 
-def _port_selector() -> probatio.All:
+def _port_selector() -> probatio.All[int]:
     return probatio.All(
         NumberSelector(
             NumberSelectorConfig(mode=NumberSelectorMode.BOX, min=1, max=65535)

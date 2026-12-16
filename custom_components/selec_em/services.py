@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import voluptuous as vol
+import probatio
 from homeassistant.core import ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
@@ -22,10 +22,12 @@ SERVICE_READ_SEQUENCE = "read_sequence"
 ATTR_METER = "meter"
 ATTR_SEQUENCE = "sequence"
 
-READ_SEQUENCE_SCHEMA = vol.Schema(
+READ_SEQUENCE_SCHEMA = probatio.Schema(
     {
-        vol.Optional(ATTR_METER): cv.string,
-        vol.Required(ATTR_SEQUENCE): vol.All(cv.string, vol.Length(min=1, max=1000)),
+        probatio.Optional(ATTR_METER): cv.string,
+        probatio.Required(ATTR_SEQUENCE): probatio.All(
+            cv.string, probatio.Length(min=1, max=1000)
+        ),
     }
 )
 

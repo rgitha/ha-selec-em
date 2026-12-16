@@ -1,0 +1,93 @@
+rules:
+  # Bronze
+  action-setup: done
+  appropriate-polling:
+    status: done
+    comment: >
+      Live and energy readings poll on their own intervals, with defaults of
+      10 s and 1 min. The intervals are options on purpose: the right one
+      depends on how busy a shared line is and how much history a user keeps.
+  brands:
+    status: done
+    comment: Brand images ship in the integration's brand folder.
+  common-modules: done
+  config-flow-test-coverage: done
+  config-flow: done
+  dependency-transparency:
+    status: todo
+    comment: >
+      The meter models (selec-em-modbus, LGPL-3.0) are vendored into the
+      integration, not installed from PyPI. They run on the modbus-connection
+      that Home Assistant's modbus integration ships, with no requirements of
+      their own.
+  docs-actions: done
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup:
+    status: exempt
+    comment: >
+      Many meters share one serial line, and a check of every meter at each
+      start would hold Home Assistant's startup behind all of them. Setup
+      succeeds at once, the first polls run in the background, and a meter
+      that does not answer shows its entities unavailable until it does.
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions: done
+  config-entry-unloading: done
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates: done
+  reauthentication-flow:
+    status: exempt
+    comment: The meters have no account or credentials.
+  test-coverage: done
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery-update-info:
+    status: exempt
+    comment: Modbus meters cannot be discovered.
+  discovery:
+    status: exempt
+    comment: >
+      Modbus RTU meters announce nothing; the port, unit id and line settings
+      are entered by hand.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: exempt
+    comment: Each config entry is one meter.
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default: done
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow: done
+  repair-issues: done
+  stale-devices:
+    status: exempt
+    comment: Each config entry is one meter; deleting the entry removes it.
+
+  # Platinum
+  async-dependency: done
+  inject-websession:
+    status: exempt
+    comment: The integration makes no HTTP requests.
+  strict-typing: done

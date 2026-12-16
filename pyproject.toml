@@ -4,3 +4,8 @@ asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-p no:respx"
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+files = ["custom_components/selec_em"]

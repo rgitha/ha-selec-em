@@ -11,6 +11,21 @@ any number of buses can be added, and meters on one bus share one connection.
 
 Requires Home Assistant 2026.12 or later.
 
+## Use cases
+
+- **Grid and generator (DG) energy, apart.** An EM4M on a dual source supply
+  tells grid from DG by its DG sensing input, so the Energy dashboard can show
+  grid use and generator use as separate sources, with DG power and a DG
+  running sensor alongside.
+- **Sub-metering.** EM2Ms on individual circuits, floors or tenants, each with
+  its own energy and power, on one shared serial line.
+- **Bills that match the utility's.** A meter reading day gives this-cycle and
+  last-cycle energy that line up with the electricity bill.
+- **Alerts.** Generator starting, power above a limit, voltage or frequency
+  out of range, or a meter that stops answering.
+- **Custom reads.** The read sequence action reads any register on the line
+  from a script, for a value the integration has no entity for.
+
 ## Installation
 
 ### HACS
@@ -279,6 +294,97 @@ The `selec_em.read_sequence` action reads registers from meters on a port in a
 sequence you write, with the waits you choose, and returns each read's values
 and what happened on the line: for custom reads from a script, or for timing
 the line by hand. See [READ_SEQUENCE.md](READ_SEQUENCE.md).
+
+## Examples
+
+The entity ids below follow a meter named "Selec EM4M unit 10"; use your own.
+
+Notify when the generator starts:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.selec_em4m_unit_10_dg_running
+    to: "on"
+actions:
+  - action: notify.notify
+    data:
+      message: "The generator is running."
+```
+
+Warn once this billing cycle's grid energy passes 300 kWh:
+
+```yaml
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.selec_em4m_unit_10_grid_energy_this_cycle
+    above: 300
+actions:
+  - action: notify.notify
+    data:
+      message: "Grid energy this cycle is over 300 kWh."
+```
+
+Read a register straight from the meter in a script, here the EM4M's DG
+sensing input (input register 30710) as a raw value; any register on the line
+can be read the same way:
+
+```yaml
+sequence:
+  - action: selec_em.read_sequence
+    data:
+      sequence: "10i710+1"
+    response_variable: read
+  - action: logbook.log
+    data:
+      name: Selec
+      message: "Register 30710 reads {{ read.results[0]['values'][0] }}"
+```
+
+## Known limitations
+
+- **Line timing.** An EM2M misses a request that comes within about 30 ms of
+  its own reply, and right after an EM2M's reply other meters now and then
+  miss one too. The integration keeps 200 ms of quiet around EM2M requests,
+  which leaves about one missed request in 80 at fast polling; each costs a
+  2 s timeout and that poll's readings. Slower EM2M polling makes it rarer.
+- **No discovery.** Modbus meters cannot be found on the line: the port, unit
+  id and line settings are entered by hand.
+- **Line settings live on the meter.** Baud rate, parity and stop bits are set
+  on the meter's front panel; Home Assistant only follows them.
+- **Settings covered.** Wiring, input terminals, dual source and backlight off
+  can be changed here; demand interval, pulse output, byte order and factory
+  reset cannot.
+- **One link per port.** A modbus hub in `configuration.yaml` cannot share a
+  serial port or transparent gateway with these meters.
+- **Read sequence.** It reads only, pauses the Selec meters' polling on the
+  port while it runs, and returns raw registers for a script to decode.
+- **Register map.** Taken from Selec's datasheets and tested on one
+  installation of an EM4M and three EM2Ms.
+
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| "The meter is not answering" when adding a meter | The unit id and the baud rate, parity and stop bits match the meter's front panel; A and B are not swapped; the port path is right (prefer `/dev/serial/by-id/...`). |
+| A meter's entities go unavailable now and then | One missed request; it recovers on the next poll. If it happens often, turn on debug logging and look at the bus lines just before the error, or poll the EM2Ms less often. |
+| All meters on a port unavailable | The adapter or gateway: unplugged, renamed, or taken by another program. |
+| Readings far off, such as huge voltages | The wrong model was chosen for the unit id, or another device answers at that unit id. |
+| A warning that an energy counter "fell" | The meter was reset or wrapped past 99999.99; the integration has counted on from 0. |
+| A repair issue about a YAML modbus hub | A hub in `configuration.yaml` drives the meter's port; remove it or move it to another port. |
+| "Another integration uses this port with other line settings" | Another integration has the port open with different line settings; make them match. |
+
+For anything else, turn on debug logging (below), reproduce the problem and
+attach the log and the meter's diagnostics to an issue.
+
+## Removing the integration
+
+1. **Settings → Devices & services → Selec energy meters.** For each meter
+   entry, open its menu and choose **Delete**. Its device and entities go with
+   it; its recorded history stays in the database until purged.
+2. If you installed through HACS, remove **Selec energy meters** there;
+   otherwise delete `custom_components/selec_em`.
+3. Restart Home Assistant.
 
 ## Versions
 

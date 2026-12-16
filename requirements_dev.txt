@@ -1,5 +1,7 @@
 -r requirements_lint.txt
 colorlog==6.10.1
+mypy==2.4.1
+pytest-cov==7.1.0
 homeassistant==2026.12.1
 pytest-homeassistant==2026.12.1
 # What Home Assistant installs for its modbus integration at runtime.

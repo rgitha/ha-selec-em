@@ -563,6 +563,37 @@ async def test_reconfigure_prefills_current_settings(
     assert suggested[CONF_UNIT_ID] == EM4M_UNIT
 
 
+@pytest.mark.parametrize(
+    ("connection_type", "host"),
+    [(TYPE_RTU_OVER_TCP, "gw.local"), (TYPE_TCP, "192.168.1.50")],
+)
+async def test_reconfigure_onto_a_gateway(
+    hass: HomeAssistant,
+    em4m_entry: MockConfigEntry,
+    connection_type: str,
+    host: str,
+) -> None:
+    """A serial meter moves behind a gateway; the form keeps only its unit id."""
+    em4m_entry.add_to_hass(hass)
+
+    result = await _start_reconfigure(hass, em4m_entry, connection_type)
+    suggested = {
+        str(key): key.description["suggested_value"]
+        for key in result["data_schema"].schema
+        if key.description
+    }
+    assert suggested == {CONF_UNIT_ID: EM4M_UNIT}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: host, CONF_PORT: 8899, CONF_UNIT_ID: EM4M_UNIT}
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert em4m_entry.data[CONF_TYPE] == connection_type
+    assert em4m_entry.data[CONF_HOST] == host
+
+
 async def test_reconfigure_new_line_settings_of_a_loaded_meter(
     hass: HomeAssistant, em4m_entry: MockConfigEntry, mock_setup_entry: AsyncMock
 ) -> None:

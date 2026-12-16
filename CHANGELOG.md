@@ -7,6 +7,12 @@ All notable changes to this integration. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- README sections on use cases, examples, known limitations,
+  troubleshooting and removal, and a `quality_scale.yaml` recording where the
+  integration stands on Home Assistant's quality scale.
+
 ### Changed
 
 - The `selec_em.test_pattern` action is now `selec_em.read_sequence`, and its

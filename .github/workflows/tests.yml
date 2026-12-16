@@ -34,5 +34,8 @@ jobs:
           python3 -m pip install -r requirements_common.txt
           python3 -m pip install -r requirements_dev.txt
 
+      - name: Check types
+        run: python3 -m mypy
+
       - name: Run tests
-        run: python3 -m pytest
+        run: python3 -m pytest --cov=custom_components/selec_em --cov-report=term-missing

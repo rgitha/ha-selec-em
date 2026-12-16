@@ -52,6 +52,8 @@ async def async_setup_entry(
 class SelecDgRunningSensor(SelecEntity, BinarySensorEntity):
     """Whether the EM4M's DG sensing input reports the DG supplying the load."""
 
+    entity_description: SelecBinarySensorDescription
+
     @property
     def is_on(self) -> bool | None:
         """The DG state from the last live poll."""

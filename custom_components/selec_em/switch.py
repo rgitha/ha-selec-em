@@ -52,6 +52,8 @@ async def async_setup_entry(
 class SelecSettingSwitch(SelecSettingEntity, SwitchEntity):
     """A meter setting that is on or off."""
 
+    entity_description: SelecSwitchDescription
+
     @property
     @override
     def is_on(self) -> bool | None:

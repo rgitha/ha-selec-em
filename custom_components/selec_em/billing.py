@@ -19,6 +19,8 @@ from .counters import energy_step
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from homeassistant.components.recorder.statistics import StatisticsRow
+
     from .coordinator import SelecCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -59,12 +61,12 @@ def cycle_starts(now: datetime, day: int) -> tuple[datetime, datetime, datetime]
     )
 
 
-_UNITS = {"energy": UnitOfEnergy.KILO_WATT_HOUR}
+_UNITS: dict[str, str] = {"energy": UnitOfEnergy.KILO_WATT_HOUR}
 
 
 def _rows(
     hass: HomeAssistant, statistic_id: str, start: datetime, end: datetime | None
-) -> list[dict]:
+) -> list[StatisticsRow]:
     return statistics_during_period(
         hass, start, end, {statistic_id}, "hour", _UNITS, {"state", "sum"}
     ).get(statistic_id, [])
@@ -95,8 +97,9 @@ def _latest(
 ) -> tuple[float, float, datetime] | None:
     """Return the sum, reading and end of the newest hourly row since ``since``."""
     for row in reversed(_rows(hass, statistic_id, since, None)):
-        if row.get("sum") is not None and row.get("state") is not None:
-            return row["sum"], row["state"], dt_util.utc_from_timestamp(row["end"])
+        total, reading = row.get("sum"), row.get("state")
+        if total is not None and reading is not None:
+            return total, reading, dt_util.utc_from_timestamp(row["end"])
     return None
 
 

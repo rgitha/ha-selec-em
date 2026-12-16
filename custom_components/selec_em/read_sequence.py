@@ -243,7 +243,9 @@ def bus_models(hass: HomeAssistant, entry: ConfigEntry) -> dict[int, str]:
     }
 
 
-async def async_run(hass: HomeAssistant, entry: ConfigEntry, text: str) -> dict:
+async def async_run(
+    hass: HomeAssistant, entry: ConfigEntry, text: str
+) -> dict[str, Any]:
     """
     Run a sequence once on the port of entry's meter and report each request.
 

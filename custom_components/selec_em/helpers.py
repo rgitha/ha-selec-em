@@ -53,7 +53,7 @@ def create_modbus_params(
             device=data[CONF_DEVICE],
             baudrate=int(data.get(CONF_BAUDRATE, DEFAULT_BAUDRATE)),
             parity=data.get(CONF_PARITY, DEFAULT_PARITY),
-            stopbits=int(data.get(CONF_STOPBITS, DEFAULT_STOPBITS)),
+            stopbits=2 if int(data.get(CONF_STOPBITS, DEFAULT_STOPBITS)) == 2 else 1,  # noqa: PLR2004
         )
     if data[CONF_TYPE] == TYPE_RTU_OVER_TCP:
         host = data[CONF_HOST]

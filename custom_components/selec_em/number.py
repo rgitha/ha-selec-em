@@ -66,6 +66,8 @@ async def async_setup_entry(
 class SelecSettingNumber(SelecSettingEntity, NumberEntity):
     """A numeric meter setting."""
 
+    entity_description: SelecNumberDescription
+
     @property
     @override
     def native_value(self) -> int | None:
