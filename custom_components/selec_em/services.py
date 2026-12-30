@@ -9,6 +9,7 @@ from homeassistant.core import ServiceCall, ServiceResponse, SupportsResponse, c
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.service import async_register_admin_service
 
 from .const import DOMAIN
 from .helpers import bus_id
@@ -66,7 +67,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 translation_placeholders={"error": str(err)},
             ) from err
 
-    hass.services.async_register(
+    # Admin only: it pauses polling on a port and reads any register there.
+    async_register_admin_service(
+        hass,
         DOMAIN,
         SERVICE_READ_SEQUENCE,
         read_sequence,

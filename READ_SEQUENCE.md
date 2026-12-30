@@ -11,6 +11,10 @@ hand, which is how the meters' quiet time between requests was found.
 
 **Developer Tools → Actions → Selec energy meters: Read sequence.**
 
+Only admin users can run it, since it pauses polling on a port and reads any
+register there. Scripts and automations can call it too, unless a user who
+is not an admin started them.
+
 | Field | |
 |---|---|
 | Meter | Any Selec meter's device. Its port is the one read, and the unit ids and models of the Selec meters on that port are what `h`, `l` and `e` refer to. Can be left out when all the Selec meters are on one port. |
@@ -54,8 +58,20 @@ enough when all the Selec meters are on one port.
 
 ## Writing a sequence
 
-Steps are separated by `-`. Spaces are allowed. At most 1,000 characters and
-10,000 requests a run.
+Steps are separated by `-`. Spaces are allowed.
+
+Limits, checked before anything runs:
+
+| Limit | |
+|---|---|
+| Length | 1,000 characters |
+| Steps | 1,000 a run; every read, every wait and every pass of a repeated group counts |
+| One wait | 60,000 ms |
+| One repeat count | 1,000 |
+| Run time | 10 minutes: all the waits, plus 2 s for each read in case it times out |
+
+A group must hold at least one step. Selec polling on the port stays paused
+for the whole run, which is why the run time is capped.
 
 | Step | Meaning |
 |---|---|

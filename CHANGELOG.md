@@ -7,6 +7,23 @@ All notable changes to this integration. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-30
+
+### Fixed
+
+- The `selec_em.read_sequence` action checks a sequence's size before
+  expanding it: every read, wait and pass of a repeated group counts toward a
+  limit of 1,000 steps, and empty groups are refused. A crafted sequence could
+  otherwise freeze Home Assistant and run it out of memory.
+- Its waits are capped at 60 s each, repeat counts at 1,000, and a run at 10
+  minutes, its waits plus 2 s for each read in case it times out, since
+  polling on the port stays paused while it runs.
+
+### Changed
+
+- The action can only be run by admin users; scripts and automations can
+  still call it unless a user who is not an admin started them.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

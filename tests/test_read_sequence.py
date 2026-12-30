@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 import pytest
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.core import Context
+from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from homeassistant.helpers import device_registry as dr
 from modbus_connection import ModbusTimeoutError
 
@@ -22,7 +23,7 @@ from .test_bus_log import _protocol, _read, bus_log  # noqa: F401
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from modbus_connection.mock import MockModbusConnection, MockModbusUnit
-    from pytest_homeassistant.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry, MockUser
 
 MODELS = {10: MODEL_EM4M, 11: MODEL_EM2M}
 
@@ -78,6 +79,17 @@ def test_parse_details() -> None:
     assert steps[7].where == "500-10i710+1-((11e){2}-[5]){2/2}-10h-20000"
 
 
+def test_limits_allow_ordinary_sequences() -> None:
+    """Sequences of the size used in practice stay within the limits."""
+    assert len(parse("(3000-11h-10l){20}", MODELS)) == 60
+    assert len(parse("(10l){299}", MODELS)) == 299
+    # Waits up to the run time are fine: 9 min of waits and one read.
+    assert len(parse("(60000){9}-10l", MODELS)) == 10
+    # Toward the limit, each pass of a group counts too: 60 steps and 20 passes.
+    tree = read_sequence._tree("(3000-11h-10l){20}", MODELS)  # noqa: SLF001
+    assert read_sequence._size(tree).steps == 80  # noqa: SLF001
+
+
 @pytest.mark.parametrize(
     ("text", "error"),
     [
@@ -88,7 +100,18 @@ def test_parse_details() -> None:
         ("(10l", "a ( with no )"),
         ("10l)", "a ) with no ("),
         ("10i0+200", "200 registers"),
-        ("(10l){20000}", "more than"),
+        ("(10l){20000}", "more than 1000 repeats"),
+        # The review's example: an empty-looking group repeated a billion times.
+        ("(1){999999999}-10l", "more than 1000 repeats"),
+        ("()-10l", "an empty group"),
+        ("(){5}-10l", "an empty group"),
+        ("60001-10l", "more than 60000 ms"),
+        ("1234567-10l", "more than 60000 ms"),
+        # Waits and group passes count as steps, not only reads.
+        ("((1-1){1000}){1000}-10l", "more than 1000 steps"),
+        ("(60000){11}-10l", "up to 662 s to run"),
+        ("((10l){1000}){1}", "more than 1000 steps"),
+        ("(10l){301}", "up to 602 s to run"),
     ],
 )
 def test_parse_errors(text: str, error: str) -> None:
@@ -231,6 +254,28 @@ async def test_action_runs_a_sequence(
     assert 'SEQUENCE run 1 START "10l-10-(10h){2}" (3 requests)' in caplog.text
     assert "SEQUENCE run 1 END: 3 ok, 0 failed" in caplog.text
     assert not read_sequence.RUNNING
+
+
+@pytest.mark.usefixtures("mock_get_unit")
+async def test_action_is_for_admins_only(
+    hass: HomeAssistant,
+    em4m_entry: MockConfigEntry,
+    hass_read_only_user: MockUser,
+) -> None:
+    """A user who is not an admin cannot run a sequence."""
+    em4m_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(em4m_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            "read_sequence",
+            {"sequence": "10l"},
+            blocking=True,
+            return_response=True,
+            context=Context(user_id=hass_read_only_user.id),
+        )
 
 
 @pytest.mark.usefixtures("mock_get_unit")

@@ -342,7 +342,8 @@ sequence:
 - **One link per port.** A modbus hub in `configuration.yaml` cannot share a
   serial port or transparent gateway with these meters.
 - **Read sequence HA action.** It pauses the Selec meters' polling on the
-  port while it runs, and returns raw registers for a script to decode.
+  port while it runs, and returns raw registers for a script to decode. Only
+  admin users can run it, and a run is capped at 1,000 steps and 10 minutes.
 
 
 ## Troubleshooting

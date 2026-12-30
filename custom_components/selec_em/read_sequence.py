@@ -33,7 +33,7 @@ from .bus_log import BUS_LOG, BUS_LOGGER, OWN_LOGGER
 from .bus_log import clock as _clock
 from .const import CONF_MODEL, CONF_UNIT_ID, DOMAIN, MODEL_EM2M, MODEL_EM4M
 from .helpers import bus_id, create_modbus_params
-from .selec_em_modbus import MODELS
+from .selec_em_modbus import MODELS, REPLY_TIMEOUT
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -43,7 +43,18 @@ if TYPE_CHECKING:
 
     from .coordinator import SelecCoordinator
 
-MAX_STEPS = 10000
+# Limits that keep a sequence from tying up Home Assistant or the line. Every
+# read, wait and pass of a group counts as a step, and the limits are checked
+# on the parsed outline, before any step list is built.
+MAX_STEPS = 1000
+MAX_REPEAT = 1000
+MAX_WAIT_MS = 60_000
+# Selec polling on the port is paused for the whole run, so a run is capped at
+# this long even if every read times out: its waits plus the reply timeout for
+# each read.
+MAX_RUN_TIME = 600.0
+# Longer numbers are refused before they are converted.
+_MAX_DIGITS = 6
 
 # What h, l and e read on each model: table, address, count.
 SHORTHAND: dict[str, dict[str, tuple[str, int, int]]] = {
@@ -153,6 +164,14 @@ def _read(match: re.Match[str], models: Mapping[int, str]) -> Read:
     return Read(unit, table, address, count, token, span)
 
 
+def _number(text: str, most: int, what: str) -> int:
+    """Read a count or a wait, refusing one over its limit."""
+    if len(text) > _MAX_DIGITS or int(text) > most:
+        msg = f"{text}: more than {most} {what}"
+        raise SequenceError(msg)
+    return int(text)
+
+
 def _tree(text: str, models: Mapping[int, str]) -> _Group:
     """Read the sequence into nested groups."""
     stack = [_Group()]
@@ -172,13 +191,15 @@ def _tree(text: str, models: Mapping[int, str]) -> _Group:
                 msg = "a ) with no ( before it"
                 raise SequenceError(msg)
             group = stack.pop()
+            if not group.items:
+                msg = "an empty group"
+                raise SequenceError(msg)
             if match["times"]:
-                group.times = int(match["times"])
+                group.times = _number(match["times"], MAX_REPEAT, "repeats")
                 group.times_span = match.span("times")
         elif match["gap"]:
-            stack[-1].items.append(
-                Wait(int(match["gap"]) / 1000, match["gap"], match.span("gap"))
-            )
+            ms = _number(match["gap"], MAX_WAIT_MS, "ms of waiting in one step")
+            stack[-1].items.append(Wait(ms / 1000, match["gap"], match.span("gap")))
         elif not match["dash"]:
             stack[-1].items.append(_read(match, models))
     if len(stack) != 1:
@@ -187,12 +208,47 @@ def _tree(text: str, models: Mapping[int, str]) -> _Group:
     return stack[0]
 
 
-def _count(group: _Group) -> int:
-    inner = sum(
-        _count(item) if isinstance(item, _Group) else isinstance(item, Read)
-        for item in group.items
-    )
-    return inner * group.times
+@dataclass(frozen=True)
+class _Size:
+    """What a group comes to once expanded, worked out without expanding it."""
+
+    steps: int
+    reads: int
+    wait: float
+
+
+def _size(group: _Group) -> _Size:
+    steps = reads = 0
+    wait = 0.0
+    for item in group.items:
+        if isinstance(item, _Group):
+            inner = _size(item)
+            steps, reads, wait = (
+                steps + inner.steps,
+                reads + inner.reads,
+                wait + inner.wait,
+            )
+        elif isinstance(item, Read):
+            steps, reads = steps + 1, reads + 1
+        else:
+            steps, wait = steps + 1, wait + item.seconds
+    # Each pass of a repeated group is a step of its own.
+    passes = group.times if group.times_span else 0
+    return _Size(steps * group.times + passes, reads * group.times, wait * group.times)
+
+
+def _check(size: _Size) -> None:
+    """Refuse a sequence too big or too long to run."""
+    if size.steps > MAX_STEPS:
+        msg = f"more than {MAX_STEPS} steps (every read, wait and group repeat counts)"
+        raise SequenceError(msg)
+    worst = size.wait + size.reads * REPLY_TIMEOUT
+    if worst > MAX_RUN_TIME:
+        msg = (
+            f"up to {worst:g} s to run with every read timing out, "
+            f"more than {MAX_RUN_TIME:g} s"
+        )
+        raise SequenceError(msg)
 
 
 def _walk(
@@ -222,13 +278,12 @@ def _show(text: str, item: Read | Wait, passes: tuple[tuple[_Group, int], ...]) 
 def parse(text: str, models: Mapping[int, str]) -> list[Step]:
     """Turn a sequence into its requests and waits, in order."""
     tree = _tree(text, models)
-    if _count(tree) > MAX_STEPS:
-        msg = f"more than {MAX_STEPS} requests"
-        raise SequenceError(msg)
-    items = list(_walk(tree, ()))
-    if not any(isinstance(item, Read) for item, _ in items):
+    size = _size(tree)
+    if not size.reads:
         msg = "no request in it"
         raise SequenceError(msg)
+    _check(size)
+    items = list(_walk(tree, ()))
     # Two requests with no number between them go out back to back.
     return [Step(item, _show(text, item, passes)) for item, passes in items]
 
