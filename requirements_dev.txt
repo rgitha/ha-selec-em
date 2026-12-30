@@ -1,8 +1,5 @@
 -r requirements_lint.txt
 colorlog==6.10.1
-# Home Assistant 2026.12.1 pins this; its test plugin patches a function newer
-# versions dropped.
-habluetooth==7.2.1
 mypy==2.4.1
 pytest-cov==7.1.0
 homeassistant==2026.12.1

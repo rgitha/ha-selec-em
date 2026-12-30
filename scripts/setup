@@ -4,7 +4,10 @@ set -e
 
 cd "$(dirname "$0")/.."
 
-# Install common requirements (pip) first so any pip upgrade completes
-# before the rest of the dependencies are installed.
+# A current pip first, then Home Assistant, then the rest held to the versions
+# that release pins for its own dependencies, as in CI.
 python3 -m pip install --requirement requirements_common.txt
-python3 -m pip install --requirement requirements_dev.txt
+python3 -m pip install "$(grep -E '^homeassistant==' requirements_dev.txt)"
+CONSTRAINTS="$(python3 -c 'import homeassistant, os; print(os.path.join(os.path.dirname(homeassistant.__file__), "package_constraints.txt"))')"
+python3 -m pip install --constraint "${CONSTRAINTS}" \
+    --requirement requirements_dev.txt

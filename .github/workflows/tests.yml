@@ -30,9 +30,13 @@ jobs:
             requirements_dev.txt
 
       - name: Install requirements
+        # A current pip, then Home Assistant, then the rest held to the versions
+        # that release pins for its own dependencies, so a newer one cannot slip in.
         run: |
           python3 -m pip install -r requirements_common.txt
-          python3 -m pip install -r requirements_dev.txt
+          python3 -m pip install "$(grep -E '^homeassistant==' requirements_dev.txt)"
+          CONSTRAINTS="$(python3 -c 'import homeassistant, os; print(os.path.join(os.path.dirname(homeassistant.__file__), "package_constraints.txt"))')"
+          python3 -m pip install -c "${CONSTRAINTS}" -r requirements_dev.txt
 
       - name: Check types
         run: python3 -m mypy
