@@ -28,16 +28,17 @@ Requires Home Assistant 2026.12 or later.
 
 ## Installation
 
-### HACS
+### Marketplace (recommended)
 
-1. In HACS, open the menu and choose **Custom repositories**.
-2. Add `https://github.com/rgitha/ha-selec-em` as an **Integration**.
-3. Install **Selec energy meters** and restart Home Assistant.
+[![Open in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=rgitha&repository=ha-selec-em&category=integration)
+
+Click the button, or search for **Selec energy meters** in **Settings →
+Marketplace**. Install it, and setup starts straight away.
 
 ### Manual
 
-Copy `custom_components/selec_em` into your Home Assistant `config/custom_components`
-folder and restart.
+Copy `custom_components/selec_em` into your `config/custom_components` folder
+and restart Home Assistant.
 
 ## Adding a meter
 

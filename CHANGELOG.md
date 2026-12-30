@@ -7,6 +7,11 @@ All notable changes to this integration. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The README's installation steps lead with the Marketplace, where the
+  integration is now listed.
+
 ## [0.2.1] - 2026-12-30
 
 ### Fixed
