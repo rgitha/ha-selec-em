@@ -4,10 +4,12 @@ A custom integration for Selec Modbus energy meters, set up from the UI. It
 uses Home Assistant's shared Modbus connections, so any number of meters on
 any number of buses can be added. All meters on one bus share one connection.
 
-| Model | Description |
-|---|---|
-| EM4M-3P-C-100A | Three-phase, dual source (grid and DG) |
-| EM2M-1P-C-100A | Single-phase |
+| Model | Description | Looks like |
+|---|---|---|
+| EM4M-3P-C-100A | Three-phase, dual source (grid and DG); 4 DIN modules wide, "EM4M" at the top right of the front | <img src="https://raw.githubusercontent.com/rgitha/ha-selec-em/main/docs/images/em4m.png" alt="Selec EM4M-3P-C-100A" height="160"> |
+| EM2M-1P-C-100A | Single-phase; 2 DIN modules wide, "EM2M" at the top right of the front | <img src="https://raw.githubusercontent.com/rgitha/ha-selec-em/main/docs/images/em2m.png" alt="Selec EM2M-1P-C-100A" height="160"> |
+
+Product images: Selec.
 
 Requires Home Assistant 2026.12 or later.
 
